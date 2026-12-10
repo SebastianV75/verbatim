@@ -1,6 +1,6 @@
 # Ejemplos de salida
 
-Salidas reales del **modo demo**, generadas sin ninguna clave de modelo (sin llamadas de pago) con `npm run dev` y la API:
+Salidas reales del **modo demo**, generadas sin ninguna clave de modelo (sin llamadas de pago) con `pnpm dev` y la API:
 
 ```bash
 curl -X POST localhost:3000/api/consulta \

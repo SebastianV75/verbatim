@@ -62,7 +62,7 @@ No hay pruebas automáticas en el repositorio (`package.json` solo define `dev`,
 
 1. **En la demo.** En `empresa-con-problemas`, el panel muestra la cita resaltada dentro del PDF real, y el poder especial (solo imagen) aparece como «Cotejar en escaneo», no como verificado.
 2. **En las salidas guardadas.** Cada dato de [docs/ejemplos/](ejemplos/) trae `verificacion`. Por ejemplo, `empresa-con-problemas.json` tiene 25 `verificado`, 5 `verificacion_visual` y 4 `no_encontrado`.
-3. **Ejecutando la función.** Con el repositorio instalado (`npm ci`), desde la raíz; verifica una cita real del acta y una inventada, sin claves ni red (salvo la descarga de `tsx` por `npx`). Se comprobó que devuelve `verificado` para la cita copiada del PDF y `cita_no_coincide` para la inventada:
+3. **Ejecutando la función.** Con el repositorio instalado (`pnpm install --frozen-lockfile`), desde la raíz; verifica una cita real del acta y una inventada, sin claves ni red (salvo la descarga de `tsx` por `npx`). Se comprobó que devuelve `verificado` para la cita copiada del PDF y `cita_no_coincide` para la inventada:
 
 ```bash
 npx tsx -e '
@@ -104,7 +104,7 @@ Además, `npx tsx scripts/probar-extraccion.ts` corre la extracción real contra
 - **Subida de PDF en producción limitada a ~4.4 MB por envío**, por el límite de cuerpo de Vercel ([src/components/limite.ts](../src/components/limite.ts)). El motor admite hasta 22 MB (Anthropic) o 36 MB (OpenAI) en total.
 - **Resultado solo en el navegador.** Recargar o cerrar la pestaña lo pierde; el servidor no firma ni compara el contenido que luego exporta el socio.
 - **Cuota no atómica.** Peticiones simultáneas pueden pasarse del límite diario; un intento real que falle también cuenta.
-- **Sin pruebas automáticas.** La calidad se apoya en el tipado, `npm run lint`, `npm run build` y los expedientes de demostración.
+- **Sin pruebas automáticas.** La calidad se apoya en el tipado, `pnpm lint`, `pnpm build` y los expedientes de demostración.
 - **Verificación de texto, no de significado.** Que una cita exista en la página no prueba que sea la correcta para el campo: por eso la revisión humana es parte del flujo.
 - **Alertas dependen de la fecha.** Las reglas de antigüedad y las fuentes simuladas usan la fecha de consulta; los JSON de `docs/ejemplos/` son del 2026-11-28.
 - **Datos ficticios.** Todo el material de los expedientes de ejemplo es inventado y está rotulado así.
