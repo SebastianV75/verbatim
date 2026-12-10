@@ -90,9 +90,9 @@ Requiere Node.js 20 o superior.
 ```bash
 git clone https://github.com/SebastianV75/verbatim.git
 cd verbatim
-npm ci
+pnpm install --frozen-lockfile
 cp .env.example .env.local   # completa las dos claves de Clerk
-npm run dev                  # http://localhost:3000
+pnpm dev                  # http://localhost:3000
 ```
 
 **Clerk es obligatorio para arrancar**, también en modo demo: sin `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` y `CLERK_SECRET_KEY` la aplicación compila, pero cada petición falla con «Clerk keys are missing». Copia claves de desarrollo desde el [panel de Clerk](https://dashboard.clerk.com/~/api-keys); el propio mensaje de error de Clerk indica también `npx clerk@latest init`, que no requiere cuenta y escribe claves temporales de desarrollo.
@@ -115,8 +115,8 @@ Variables de `.env.example`:
 Otros comandos (todos existen en `package.json`, salvo el último, que se ejecuta con `npx`):
 
 ```bash
-npm run build                                     # compilación de producción
-npm run lint
+pnpm build                                     # compilación de producción
+pnpm lint
 npx tsx scripts/probar-extraccion.ts [slug...]    # extracción real contra los demos del dictamen (requiere clave de modelo)
 ```
 
@@ -190,7 +190,7 @@ Todos los datos, personas, empresas, RFC, notarías y documentos de los expedien
 
 ## Contribuir
 
-Los aportes son bienvenidos: abre un issue para proponer una plantilla o un cambio, o un pull request desde una rama nueva. Antes de enviarlo, corre `npm run lint` y `npm run build`.
+Los aportes son bienvenidos: abre un issue para proponer una plantilla o un cambio, o un pull request desde una rama nueva. Antes de enviarlo, corre `pnpm lint` y `pnpm build`.
 
 ## Licencia
 
