@@ -198,7 +198,7 @@ export default function Consulta() {
   );
   const bloqueAlertas = (
     <div className="space-y-8">
-      <ListaAlertas alertas={alertas} slug={slug} documentos={documentos} nombres={nombres} onAbrir={abrirDocumento} />
+      <ListaAlertas alertas={alertas} slug={slug} documentos={documentos} nombres={nombres} corregido={Object.keys(correcciones).length > 0} onAbrir={abrirDocumento} />
       <PanelFuentes fuentes={resultado.fuentes} t={textos} nivel={lg ? 3 : 2} />
     </div>
   );

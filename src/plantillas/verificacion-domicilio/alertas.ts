@@ -1,12 +1,13 @@
 import { diaDe } from "@/lib/cuota";
 import type { Alerta, ContextoAlertas, DatoVerificado } from "@/motor/tipos";
-import { alertasDeRespaldo, fuenteDato } from "@/motor/verificacion";
+import { alertasDeRespaldo, fuenteDato, hayDato as hay } from "@/motor/verificacion";
 import type { ExtraccionVerificada, FuentesDomicilio } from "./esquema";
 import { limpiar, limpiarDireccion } from "./normalizar";
 
 export const MESES_VIGENCIA = 3;
 
-const hay = (d: DatoVerificado) => d.valor !== null && d.verificacion !== "no_encontrado";
+/** De dónde sale el valor de un dato, para no atribuir al comprobante lo que escribió el revisor. */
+const origen = (d: DatoVerificado) => (d.revisado ? "según la corrección del revisor" : "del comprobante");
 
 /** Fecha límite: la de consulta menos los meses de vigencia (AAAA-MM-DD). */
 function fechaLimite(fechaConsulta: string): string {
@@ -79,7 +80,7 @@ export function generarAlertas(
     out.push({
       nivel: "alta",
       tipo: "inconsistencia",
-      mensaje: `El titular del comprobante ("${e.titular.valor}") no coincide con el declarado ("${entradas.nombre}").`,
+      mensaje: `El titular ${origen(e.titular)} ("${e.titular.valor}") no coincide con el declarado ("${entradas.nombre}").`,
       fuente: fuenteDato(e.titular),
     });
   }
@@ -94,7 +95,7 @@ export function generarAlertas(
       out.push({
         nivel: "alta",
         tipo: "domicilio",
-        mensaje: `El código postal del comprobante (${cp}) no coincide con el declarado (${cpDeclarado}).`,
+        mensaje: `El código postal ${origen(dom.codigoPostal)} (${cp}) no coincide con el declarado (${cpDeclarado}).`,
         fuente: fuenteDato(dom.codigoPostal),
       });
     }
@@ -107,7 +108,7 @@ export function generarAlertas(
         out.push({
           nivel: "alta",
           tipo: "domicilio",
-          mensaje: `${nombre} del comprobante ("${d.valor}") no coincide con el domicilio declarado.`,
+          mensaje: `${nombre} ${origen(d)} ("${d.valor}") no coincide con el domicilio declarado.`,
           fuente: fuenteDato(d),
         });
       }

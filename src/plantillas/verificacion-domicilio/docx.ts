@@ -6,6 +6,7 @@ import {
   cap,
   empaquetarDocx,
   lineas,
+  notaDeAlertas,
   parrafo,
   t,
   tabla,
@@ -93,6 +94,7 @@ export async function generarDocx(
       );
     }
   } else hijos.push(parrafo([t("No se generaron alertas.")]));
+  hijos.push(...notaDeAlertas(revision.correcciones));
 
   hijos.push(
     seccion("Conclusión"),

@@ -17,7 +17,11 @@ export const Verificacion = z.enum([
 ]);
 export type Verificacion = z.infer<typeof Verificacion>;
 
-export const DatoVerificado = Dato.extend({ verificacion: Verificacion });
+export const DatoVerificado = Dato.extend({
+  verificacion: Verificacion,
+  /** Valor puesto por el revisor. Lo asigna `aplicarRevision`; no viene de la extracción. */
+  revisado: z.enum(["corregido"]).optional(),
+});
 export type DatoVerificado = z.infer<typeof DatoVerificado>;
 
 /** Convierte recursivamente cada `Dato` de una extracción en `DatoVerificado`. */
@@ -144,7 +148,7 @@ export interface Plantilla<E = unknown, F = unknown> {
   ): Promise<F | null>;
   generarAlertas(ctx: ContextoAlertas<E, F>): Alerta[];
   generarDocx(resultado: ResultadoConsulta<E, F>, revision: Revision, sello?: Sello): Promise<Buffer>;
-  /** Nombre del archivo de descarga; si falta se usa `<id>.docx`. */
-  nombreArchivo?(resultado: ResultadoConsulta<E, F>): string;
+  /** Nombre del archivo de descarga, con las correcciones del revisor; si falta se usa `<id>.docx`. */
+  nombreArchivo?(resultado: ResultadoConsulta<E, F>, revision: Revision): string;
   demos: Demo[];
 }

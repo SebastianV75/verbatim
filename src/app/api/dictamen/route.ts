@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { exigirDespacho, selloDeAutoria } from "@/lib/despacho";
-import { slugArchivo } from "@/motor/archivo";
+import { exportar } from "@/motor/exportar";
 import { procesar } from "@/motor/proceso";
 import { Revision, type Sello } from "@/motor/tipos";
 import { obtenerPlantilla, PLANTILLA_POR_DEFECTO } from "@/plantillas";
@@ -32,16 +32,13 @@ export async function POST(req: Request) {
       ? await procesar({ plantilla, entradas: ejemplo.entradas, archivos: [], demo: ejemplo.slug })
       : plantilla.esquemaResultado.parse(body.resultado);
     const revision = Revision.parse(body.revision);
-    const nombreSeguro =
-      (plantilla.nombreArchivo?.(resultado) ?? "").replace(/[^A-Za-z0-9._-]/g, "") ||
-      `${slugArchivo(plantilla.id) || "documento"}.docx`;
     const sello = despacho ? await selloDeAutoria(despacho.orgId) : SELLO_DEMO;
-    const buf = await plantilla.generarDocx(resultado, revision, sello);
-    return new NextResponse(new Uint8Array(buf), {
+    const { nombre, archivo } = await exportar(plantilla, resultado, revision, sello);
+    return new NextResponse(new Uint8Array(archivo), {
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "Content-Disposition": `attachment; filename="${nombreSeguro}"`,
+        "Content-Disposition": `attachment; filename="${nombre}"`,
       },
     });
   } catch (e) {

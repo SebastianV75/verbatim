@@ -101,6 +101,22 @@ export const t = (
 export const lineas = (texto: string) =>
   texto.split(/\r\n?|\n/).map((text, i) => new TextRun({ text, font: FUENTE, break: i ? 1 : 0 }));
 
+/** Debajo de las alertas de un documento con correcciones: qué parte de ellas es anterior a la revisión. */
+export const notaDeAlertas = (correcciones: Record<string, string>): Paragraph[] =>
+  Object.values(correcciones).some((c) => c.trim())
+    ? [
+        new Paragraph({
+          spacing: { before: 80, after: 80 },
+          children: [
+            t(
+              "Las alertas toman en cuenta las correcciones del abogado revisor. Las consultas externas se hicieron antes de la revisión, con los datos originales.",
+              { italics: true, size: 18 },
+            ),
+          ],
+        }),
+      ]
+    : [];
+
 export const h1 = (text: string) =>
   new Paragraph({
     heading: HeadingLevel.HEADING_1,
