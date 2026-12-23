@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { guardarRevision, huella, leerRevision, sinDescargar, SIN_TRABAJO, type Trabajo } from "./revision-guardada";
+import { guardarRevision, hayTrabajoGuardado, huella, leerRevision, sinDescargar, SIN_TRABAJO, type Trabajo } from "./revision-guardada";
 
 const almacen = (inicial?: string) => {
   let valor = inicial ?? null;
@@ -50,4 +50,18 @@ test("pide confirmar solo si hay trabajo que no está en el último Word", () =>
   assert.equal(sinDescargar(trabajo, huella(trabajo)), false);
   assert.equal(sinDescargar({ ...trabajo, aceptados: [...trabajo.aceptados].reverse() }, huella(trabajo)), false);
   assert.equal(sinDescargar({ ...trabajo, observaciones: "Otra" }, huella(trabajo)), true);
+});
+
+test("se sabe si el expediente guardado tiene trabajo antes de reemplazarlo", () => {
+  const datos = new Map<string, string>();
+  const s = { getItem: (k: string) => datos.get(k) ?? null, setItem: (k: string, v: string) => void datos.set(k, v) };
+  assert.equal(hayTrabajoGuardado(s), false);
+  s.setItem("resultado", JSON.stringify({ generadoEn: "a" }));
+  assert.equal(hayTrabajoGuardado(s), false);
+  guardarRevision(s, "a", trabajo, null);
+  assert.equal(hayTrabajoGuardado(s), true);
+  guardarRevision(s, "a", trabajo, huella(trabajo));
+  assert.equal(hayTrabajoGuardado(s), false);
+  guardarRevision(s, "otro", trabajo, null);
+  assert.equal(hayTrabajoGuardado(s), false);
 });

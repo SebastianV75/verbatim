@@ -51,7 +51,9 @@ export function BarraCierre({
 }) {
   const { correcciones, estatus, observaciones, abogado } = trabajo;
   const [descargando, setDescargando] = useState(false);
-  const [mensaje, setMensaje] = useState<{ error: boolean; texto: string } | null>(null);
+  const [aviso, setMensaje] = useState<{ error: boolean; texto: string; trabajo?: Trabajo } | null>(null);
+  // «Descargado» deja de ser cierto en cuanto el trabajo cambia.
+  const mensaje = aviso?.trabajo && aviso.trabajo !== trabajo ? null : aviso;
   const area = useRef<HTMLTextAreaElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
   const cambios = [
@@ -118,7 +120,7 @@ export function BarraCierre({
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
       onDescargado(trabajo);
-      setMensaje({ error: false, texto: nombre ? `Descargado: ${nombre}` : "Documento descargado" });
+      setMensaje({ error: false, trabajo, texto: nombre ? `Descargado: ${nombre}` : "Documento descargado" });
     } catch (e) {
       setMensaje({ error: true, texto: e instanceof Error ? e.message : "No se pudo generar el documento. Vuelve a intentarlo." });
     } finally {

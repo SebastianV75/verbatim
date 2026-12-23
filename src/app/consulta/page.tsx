@@ -2,6 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { alternarAceptado, corregir, estaConfirmado, type Cambios } from "@/components/cambios";
 import { etiquetasDe, humanizar } from "@/components/etiquetas";
@@ -104,8 +105,9 @@ function Revision({ resultado }: { resultado: ResultadoConsulta }) {
     }),
     [correcciones, aceptados, cierre],
   );
-  // Huella del trabajo que llevaba el último Word descargado.
+  // Huella del trabajo que ya está en un Word descargado, o que el revisor aceptó perder al salir.
   const [descargado, setDescargado] = useState(guardada.descargado);
+  const router = useRouter();
   const [saliendo, setSaliendo] = useState(false);
   // undefined = automática (primer dato verificado); null = ninguna.
   const [seleccion, setSeleccion] = useState<Seleccion | null | undefined>(undefined);
@@ -356,7 +358,14 @@ function Revision({ resultado }: { resultado: ResultadoConsulta }) {
         </aside>
       )}
 
-      <SalirExpediente abierto={saliendo} onAbierto={setSaliendo} />
+      <SalirExpediente
+        abierto={saliendo}
+        onAbierto={setSaliendo}
+        onSalir={() => {
+          setDescargado(huella(trabajo));
+          router.push("/");
+        }}
+      />
 
       <Dialog.Root open={hoja && !lg} onOpenChange={setHoja}>
         <Dialog.Portal>

@@ -18,7 +18,7 @@ const Guardado = z.object({
   /** Resultado al que pertenece: la revisión de otro expediente no se mezcla con este. */
   generadoEn: z.string(),
   trabajo: Trabajo,
-  /** Huella del trabajo que llevaba el último Word descargado. */
+  /** Huella del trabajo que ya está en un Word descargado, o que el revisor aceptó perder. */
   descargado: z.string().nullable(),
 });
 
@@ -39,6 +39,17 @@ export function leerRevision(almacen: Pick<Storage, "getItem">, generadoEn: stri
     if (g.generadoEn === generadoEn) return { trabajo: g.trabajo, descargado: g.descargado };
   } catch {}
   return { trabajo: SIN_TRABAJO, descargado: null };
+}
+
+/** El expediente guardado tiene trabajo que se perdería si otro resultado ocupa su lugar. */
+export function hayTrabajoGuardado(almacen: Pick<Storage, "getItem">): boolean {
+  try {
+    const { generadoEn } = JSON.parse(almacen.getItem("resultado") ?? "null");
+    const { trabajo, descargado } = leerRevision(almacen, generadoEn);
+    return sinDescargar(trabajo, descargado);
+  } catch {
+    return false;
+  }
 }
 
 export function guardarRevision(
