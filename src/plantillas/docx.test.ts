@@ -194,3 +194,45 @@ test("el nombre del archivo usa el RFC corregido", async () => {
   const { nombre } = await word(DICTAMEN, "empresa-con-problemas", { correcciones: { "datosGenerales.rfc": " sam-180622-ab1 " } });
   assert.equal(nombre, "dictamen-SAM180622AB1.docx");
 });
+
+test("las alertas entienden lo que el revisor escribe con sus palabras", async () => {
+  const facultades = async (dominio: string, revocado: string) =>
+    (
+      await word(DICTAMEN, "empresa-con-problemas", {
+        correcciones: { "apoderados[0].facultades.actosDominio": dominio, "apoderados[0].revocado": revocado },
+      })
+    ).todo;
+  for (const no of ["Ninguna", "Sin facultades", "no cuenta"]) assert.match(await facultades(no, "No"), /ni actos de dominio\./, no);
+  for (const si of ["Sí", "Sin limitaciones"]) assert.doesNotMatch(await facultades(si, "No"), /actos de dominio/, si);
+  for (const no of ["Sin revocación", "No revocado"]) assert.doesNotMatch(await facultades("Sí", no), /aparece revocado/, no);
+  for (const si of ["Sí", "Revocado"]) assert.match(await facultades("Sí", si), /aparece revocado/, si);
+
+  const rfc = await word(DICTAMEN, "empresa-limpia", { correcciones: { "datosGenerales.rfc": "cvn-190315-ab1" } });
+  assert.doesNotMatch(rfc.todo, /RFC capturado/);
+
+  const domicilio = async (correcciones: Record<string, string>) =>
+    (await word(DOMICILIO, "domicilio-con-observaciones", { correcciones })).todo;
+  assert.doesNotMatch(await domicilio({ "domicilio.codigoPostal": "C.P. 31136" }), /El código postal/);
+  for (const f of ["1 de enero de 2020", "1 ene 2020", "01/01/2020"])
+    assert.match(await domicilio({ fechaEmision: f }), /más de 3 meses de antigüedad: emitido el 2020-01-01/, f);
+  assert.match(await domicilio({ fechaEmision: "31/02/2020" }), /No se pudo interpretar la fecha de emisión \("31\/02\/2020"\)/);
+});
+
+test("la fuente de una alerta distingue lo que corrigió el revisor de lo que dice el expediente", async () => {
+  const fuenteDe = async (correcciones: Record<string, string>, alerta: RegExp) => {
+    const { parrafos } = await word(DICTAMEN, "empresa-con-problemas", { correcciones });
+    return parrafos[parrafos.findIndex((p) => alerta.test(p)) + 1];
+  };
+  const mixta = /^\S+\.pdf p\. \d+; con valores corregidos por el abogado revisor$/;
+  assert.match(await fuenteDe({}, /La reforma 37,481/), /^reforma-estatutos\.pdf p\. \d+$/);
+  assert.match(await fuenteDe({ "reformas[0].escritura": "9,999" }, /La reforma 9,999/), mixta);
+  assert.match(await fuenteDe({ "apoderados[0].nombre": "Juan Pérez" }, /Juan Pérez no cuenta/), mixta);
+});
+
+test("sin consultas externas, la nota de las alertas no las menciona", async () => {
+  const { todo } = await word(DICTAMEN, "empresa-limpia", { correcciones: { objetoSocial: "Comercio" } }, (r) => {
+    r.fuentes = null;
+  });
+  assert.match(todo, /Las alertas toman en cuenta/);
+  assert.doesNotMatch(todo, /consultas externas se hicieron/);
+});

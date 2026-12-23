@@ -2,7 +2,7 @@ import { diaDe } from "@/lib/cuota";
 import type { Alerta, ContextoAlertas, DatoVerificado } from "@/motor/tipos";
 import { alertasDeRespaldo, fuenteDato, hayDato as hay } from "@/motor/verificacion";
 import type { ExtraccionVerificada, FuentesDomicilio } from "./esquema";
-import { limpiar, limpiarDireccion } from "./normalizar";
+import { fechaISO, limpiar, limpiarDireccion } from "./normalizar";
 
 export const MESES_VIGENCIA = 3;
 
@@ -48,14 +48,15 @@ export function generarAlertas(
   }
 
   // 2. Antigüedad
-  const emision = e.fechaEmision.valor;
-  if (hay(e.fechaEmision) && emision) {
+  const escrita = e.fechaEmision.valor;
+  if (hay(e.fechaEmision) && escrita) {
+    const emision = fechaISO(escrita);
     const fuente = fuenteDato(e.fechaEmision);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(emision) || Number.isNaN(Date.parse(emision))) {
+    if (!emision) {
       out.push({
         nivel: "media",
         tipo: "vigencia",
-        mensaje: `No se pudo interpretar la fecha de emisión ("${emision}"); revisar la antigüedad a mano.`,
+        mensaje: `No se pudo interpretar la fecha de emisión ("${escrita}"); revisar la antigüedad a mano.`,
         fuente,
       });
     } else if (emision > hoy) {
@@ -90,8 +91,8 @@ export function generarAlertas(
     const declarado = ` ${limpiarDireccion(entradas.domicilioDeclarado)} `;
     const contiene = (v: string) => declarado.includes(` ${limpiarDireccion(v)} `);
     const cpDeclarado = entradas.domicilioDeclarado.match(/\b\d{5}\b/g)?.at(-1);
-    const cp = dom.codigoPostal.valor;
-    if (cp && cpDeclarado && cp.trim() !== cpDeclarado) {
+    const cp = dom.codigoPostal.valor?.match(/\b\d{5}\b/)?.[0] ?? dom.codigoPostal.valor?.trim();
+    if (cp && cpDeclarado && cp !== cpDeclarado) {
       out.push({
         nivel: "alta",
         tipo: "domicilio",

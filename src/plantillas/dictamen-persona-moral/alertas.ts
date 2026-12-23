@@ -1,11 +1,13 @@
 import type { Alerta, ContextoAlertas, DatoVerificado } from "@/motor/tipos";
 import { normalizarTexto } from "@/motor/citas";
-import { alertasDeRespaldo, fuenteDato, hayDato as hay } from "@/motor/verificacion";
+import { alertasDeRespaldo, fuenteDato, fuenteDatos, hayDato as hay } from "@/motor/verificacion";
 import type { ExtraccionVerificada, FuentesExternas } from "./esquema";
 
 const n = (s: string | null | undefined) => normalizarTexto(s ?? "");
-const esSi = (d: DatoVerificado) => n(d.valor).startsWith("si");
-const esNo = (d: DatoVerificado) => n(d.valor).startsWith("no");
+// El revisor escribe texto libre: "Sin revocación" no es un sí y "Ninguna" es un no.
+const esNo = (d: DatoVerificado) => /^(no|ningun[ao]?|carece)\b|^sin (facultad|poder)/.test(n(d.valor));
+const estaRevocado = (d: DatoVerificado) => /^(si|revocad[ao])\b/.test(n(d.valor));
+const soloClave = (s: string) => s.toUpperCase().replace(/[^A-ZÑ&0-9]/g, "");
 
 const FORMAS =
   "S\\.? ?A\\.? ?P\\.? ?I\\.? de C\\.? ?V\\.?|S\\.? de R\\.? ?L\\.? de C\\.? ?V\\.?|S\\.? de R\\.? ?L\\.?|S\\.? ?A\\.? de C\\.? ?V\\.?|S\\.? ?A\\.? ?S\\.?|S\\.? ?A\\.?";
@@ -86,7 +88,7 @@ export function generarAlertas(
       });
     }
   }
-  if (rfcCapturado && g.rfc.valor && n(rfcCapturado) !== n(g.rfc.valor)) {
+  if (rfcCapturado && g.rfc.valor && soloClave(rfcCapturado) !== soloClave(g.rfc.valor)) {
     out.push({
       nivel: "alta",
       tipo: "inconsistencia",
@@ -125,7 +127,7 @@ export function generarAlertas(
         nivel: "media",
         tipo: "facultades",
         mensaje: `La reforma ${r.escritura.valor ?? ""} modifica denominación o administración: los poderes otorgados antes de esa fecha (${r.fecha.valor ?? "s/f"}) pueden requerir revisión.`,
-        fuente: fuenteDato(r.descripcion),
+        fuente: fuenteDatos(r.descripcion.revisado ? [] : [r.descripcion], [r.descripcion, r.escritura, r.fecha]),
       });
     }
   }
@@ -135,7 +137,7 @@ export function generarAlertas(
     const nombre = a.nombre.valor ?? "(sin nombre)";
     const f = a.facultades;
     const faltan: string[] = [];
-    const corregida = [f.titulosCredito, f.actosDominio].find((d) => esNo(d) && d.revisado);
+    const negadas = [f.titulosCredito, f.actosDominio].filter(esNo);
     if (esNo(f.titulosCredito)) faltan.push("títulos de crédito");
     if (esNo(f.actosDominio)) faltan.push("actos de dominio");
     if (faltan.length) {
@@ -143,15 +145,18 @@ export function generarAlertas(
         nivel: "media",
         tipo: "facultades",
         mensaje: `El apoderado ${nombre} no cuenta con facultades para ${faltan.join(" ni ")}.`,
-        fuente: fuenteDato(corregida ?? a.nombre),
+        fuente: fuenteDatos(
+          negadas.every((d) => d.revisado) ? [] : [a.nombre, ...negadas, a.escritura],
+          [...negadas, a.nombre],
+        ),
       });
     }
-    if (esSi(a.revocado)) {
+    if (estaRevocado(a.revocado)) {
       out.push({
         nivel: "alta",
         tipo: "facultades",
         mensaje: `El poder del apoderado ${nombre} aparece revocado.`,
-        fuente: fuenteDato(a.revocado) ?? fuenteDato(a.nombre),
+        fuente: fuenteDatos(a.revocado.revisado ? [] : [a.revocado, a.nombre, a.escritura], [a.revocado, a.nombre]),
       });
     }
   }
