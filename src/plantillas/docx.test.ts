@@ -330,3 +330,23 @@ test("la nota de las alertas nombra solo lo que hizo el revisor", async () => {
   assert.match((await nota({ correcciones, confirmados }))!, /las correcciones y confirmaciones del abogado/);
   assert.equal(await nota({ confirmados: ["datosGenerales.duracion", "no.existe"] }), undefined);
 });
+
+test("un valor extraído vacío es un dato que no se encontró, sin nota de valor extraído", async () => {
+  const { linea } = await word(
+    DICTAMEN,
+    "empresa-limpia",
+    {},
+    marcar("duracion", { valor: " ", documento: null, pagina: null, cita: null, verificacion: "no_encontrado" }),
+  );
+  assert.equal(linea("Duración: "), "Duración: No encontrado en el expediente");
+});
+
+test("la alerta de razón social cita el documento de la denominación que muestra", async () => {
+  const { parrafos } = await word(DICTAMEN, "empresa-con-problemas", {}, (r) => {
+    r.entradas.razonSocial = "Otra Empresa, S.A. de C.V.";
+    marcar("denominacion", { valor: "Grupo Industrial Sierra Alta, S.A. de C.V.", documento: "acta-constitutiva.pdf", pagina: 1 })(r);
+  });
+  const i = parrafos.findIndex((p) => p.startsWith("La razón social capturada"));
+  assert.match(parrafos[i], /Sierra Alta Manufacturas/);
+  assert.match(parrafos[i + 1], /^reforma-estatutos\.pdf p\. \d+$/);
+});

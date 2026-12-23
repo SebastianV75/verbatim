@@ -88,7 +88,7 @@ const ADMITE_SIN_CITA = /\.(facultades\.\w+|revocado)$/;
 
 /** Por qué un valor extraído no llega al Word mientras el revisor no lo confirme o lo corrija; null si llega. */
 export function sinRespaldo(ruta: string, d: DatoVerificado): "no_coincide" | "sin_cita" | null {
-  if (d.valor === null) return null;
+  if (!d.valor?.trim()) return null;
   if (d.verificacion === "cita_no_coincide") return "no_coincide";
   const falta = d.verificacion === "no_encontrado" || !d.documento || !d.cita;
   return falta && !ADMITE_SIN_CITA.test(ruta) ? "sin_cita" : null;
