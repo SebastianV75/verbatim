@@ -3,7 +3,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { alternarAceptado, corregir, estaConfirmado, SIN_CAMBIOS } from "@/components/cambios";
+import { alternarAceptado, corregir, estaConfirmado, type Cambios } from "@/components/cambios";
 import { etiquetasDe, humanizar } from "@/components/etiquetas";
 import { construirSecciones, contar } from "@/components/extraccion";
 import { fmtFecha } from "@/components/formato";
@@ -14,7 +14,6 @@ import {
   huella,
   leerRevision,
   sinDescargar,
-  SIN_TRABAJO,
   type Cierre,
   type Trabajo,
 } from "@/components/revision-guardada";
@@ -38,10 +37,63 @@ type Info = { id: string; nombre: string; entradas: Entrada[] };
 export default function Consulta() {
   const [resultado, setResultado] = useState<ResultadoConsulta | null>(null);
   const [listo, setListo] = useState(false);
+
+  // Next conserva esta página al salir y repite el efecto al volver: aquí se nota si el expediente es otro.
+  useEffect(() => {
+    let leido: ResultadoConsulta | null = null;
+    try {
+      const raw = sessionStorage.getItem("resultado");
+      if (raw) leido = JSON.parse(raw);
+    } catch {}
+    // sessionStorage solo existe en el cliente: se lee después del montaje.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setResultado((antes) => (antes && antes.generadoEn === leido?.generadoEn ? antes : leido));
+    setListo(true);
+  }, []);
+
+  if (!resultado) {
+    return (
+      <main className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-8">
+        <div className="pb-5">
+          <Marca grande />
+        </div>
+        {listo ? (
+          <>
+            <h1 className="mt-10 text-2xl font-semibold">No hay un expediente abierto</h1>
+            <p className="mt-3 text-texto-2">
+              La revisión aparece aquí después de procesar un expediente o abrir uno de demostración.
+            </p>
+            <Link
+              href="/"
+              className="presionable mt-6 inline-flex h-11 items-center rounded-md bg-acento px-5 font-medium text-sobre-acento shadow-boton hover:bg-acento-fuerte"
+            >
+              Abrir un expediente
+            </Link>
+          </>
+        ) : (
+          <div aria-busy="true" aria-label="Cargando la consulta" className="mt-6 space-y-3">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-10 animate-pulse rounded-md bg-relleno" />
+            ))}
+          </div>
+        )}
+      </main>
+    );
+  }
+
+  // La clave evita que la revisión de un expediente se quede en el siguiente.
+  return <Revision key={resultado.generadoEn} resultado={resultado} />;
+}
+
+function Revision({ resultado }: { resultado: ResultadoConsulta }) {
+  const [guardada] = useState(() => leerRevision(sessionStorage, resultado.generadoEn));
   const [info, setInfo] = useState<Info | null>(null);
-  const [cambios, setCambios] = useState(SIN_CAMBIOS);
+  const [cambios, setCambios] = useState<Cambios>(() => ({
+    correcciones: guardada.trabajo.correcciones,
+    aceptados: new Set(guardada.trabajo.aceptados),
+  }));
   const { correcciones, aceptados } = cambios;
-  const [cierre, setCierre] = useState<Cierre>(SIN_TRABAJO);
+  const [cierre, setCierre] = useState<Cierre>(guardada.trabajo);
   const trabajo = useMemo<Trabajo>(
     () => ({
       correcciones,
@@ -53,7 +105,7 @@ export default function Consulta() {
     [correcciones, aceptados, cierre],
   );
   // Huella del trabajo que llevaba el último Word descargado.
-  const [descargado, setDescargado] = useState<string | null>(null);
+  const [descargado, setDescargado] = useState(guardada.descargado);
   const [saliendo, setSaliendo] = useState(false);
   // undefined = automática (primer dato verificado); null = ninguna.
   const [seleccion, setSeleccion] = useState<Seleccion | null | undefined>(undefined);
@@ -64,35 +116,19 @@ export default function Consulta() {
   const lg = useMedia("(min-width: 64rem)");
 
   useEffect(() => {
-    let leido: ResultadoConsulta | null = null;
-    try {
-      const raw = sessionStorage.getItem("resultado");
-      if (raw) leido = JSON.parse(raw);
-    } catch {}
-    // sessionStorage solo existe en el cliente: se lee después del montaje.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setResultado(leido);
-    setListo(true);
-    if (!leido) return;
-    const guardada = leerRevision(sessionStorage, leido.generadoEn);
-    const { correcciones, aceptados, ...cierre } = guardada.trabajo;
-    setCambios({ correcciones, aceptados: new Set(aceptados) });
-    setCierre(cierre);
-    setDescargado(guardada.descargado);
     fetch("/api/plantillas")
       .then((r) => r.json())
-      .then((l: Info[]) => setInfo(l.find((p) => p.id === leido.plantilla) ?? null))
+      .then((l: Info[]) => setInfo(l.find((p) => p.id === resultado.plantilla) ?? null))
       .catch(() => {});
-  }, []);
+  }, [resultado.plantilla]);
 
-  // El primer guardado llega con el resultado ya leído, en el mismo render que su revisión.
   useEffect(() => {
-    if (resultado) guardarRevision(sessionStorage, resultado.generadoEn, trabajo, descargado);
+    guardarRevision(sessionStorage, resultado.generadoEn, trabajo, descargado);
   }, [resultado, trabajo, descargado]);
 
-  const textos = useMemo(() => etiquetasDe(resultado?.plantilla ?? ""), [resultado]);
+  const textos = useMemo(() => etiquetasDe(resultado.plantilla), [resultado]);
   const secciones = useMemo(
-    () => (resultado ? construirSecciones(resultado.extraccion, textos) : []),
+    () => construirSecciones(resultado.extraccion, textos),
     [resultado, textos],
   );
   const conteo = useMemo(() => contar(secciones), [secciones]);
@@ -136,36 +172,6 @@ export default function Consulta() {
     }
     return () => io.disconnect();
   }, [nav]);
-
-  if (!resultado) {
-    return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-8">
-        <div className="pb-5">
-          <Marca grande />
-        </div>
-        {listo ? (
-          <>
-            <h1 className="mt-10 text-2xl font-semibold">No hay un expediente abierto</h1>
-            <p className="mt-3 text-texto-2">
-              La revisión aparece aquí después de procesar un expediente o abrir uno de demostración.
-            </p>
-            <Link
-              href="/"
-              className="presionable mt-6 inline-flex h-11 items-center rounded-md bg-acento px-5 font-medium text-sobre-acento shadow-boton hover:bg-acento-fuerte"
-            >
-              Abrir un expediente
-            </Link>
-          </>
-        ) : (
-          <div aria-busy="true" aria-label="Cargando la consulta" className="mt-6 space-y-3">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-10 animate-pulse rounded-md bg-relleno" />
-            ))}
-          </div>
-        )}
-      </main>
-    );
-  }
 
   const { slug } = resultado;
   const documentos = resultado.documentos;
