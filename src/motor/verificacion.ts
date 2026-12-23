@@ -55,9 +55,45 @@ export function verificarCitas<E>(
   return recorrer(extraccion) as Verificada<E>;
 }
 
-/** Texto "documento p. N" de la fuente de un dato, si la tiene. */
+/**
+ * La extracción tal como queda después de la revisión: cada valor corregido sustituye al
+ * extraído y deja de llevar la fuente del expediente, porque ya no sale de ahí.
+ */
+export function aplicarRevision<T>(extraccion: T, correcciones: Record<string, string>): T {
+  const recorrer = (v: unknown, ruta: string): unknown => {
+    if (Array.isArray(v)) return v.map((x, i) => recorrer(x, `${ruta}[${i}]`));
+    if (esDato(v)) {
+      const valor = correcciones[ruta]?.trim();
+      return valor
+        ? { ...v, valor, documento: null, pagina: null, cita: null, revisado: "corregido" }
+        : { ...v, revisado: undefined };
+    }
+    if (v && typeof v === "object") {
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, recorrer(x, ruta ? `${ruta}.${k}` : k)]));
+    }
+    return v;
+  };
+  return recorrer(extraccion, "") as T;
+}
+
+/** El dato tiene un valor del expediente o del revisor. */
+export const hayDato = (d: DatoVerificado) => d.valor !== null && (!!d.revisado || d.verificacion !== "no_encontrado");
+
+/** Texto "documento p. N" de la fuente de un dato, si la tiene, o que lo puso el revisor. */
 export function fuenteDato(d: DatoVerificado): string | undefined {
+  if (d.revisado) return "Corregido por el abogado revisor";
   return d.documento ? `${d.documento}${d.pagina ? ` p. ${d.pagina}` : ""}` : undefined;
+}
+
+/**
+ * Fuente de una alerta que se apoya en varios datos: el documento del primero de `base` que siga
+ * saliendo del expediente y, si el revisor corrigió alguno de los `mostrados`, también se dice.
+ */
+export function fuenteDatos(base: DatoVerificado[], mostrados: DatoVerificado[]): string | undefined {
+  const delExpediente = base.find((d) => !d.revisado && d.documento);
+  const corregido = mostrados.find((d) => d.revisado);
+  if (!delExpediente) return corregido && fuenteDato(corregido);
+  return `${fuenteDato(delExpediente)}${corregido ? "; con valores corregidos por el abogado revisor" : ""}`;
 }
 
 /**
@@ -73,6 +109,7 @@ export function alertasDeRespaldo(extraccion: unknown): Alerta[] {
     const o = v as Record<string, unknown>;
     if ("verificacion" in o && "cita" in o) {
       const d = o as DatoVerificado;
+      if (d.revisado) return;
       if (d.verificacion === "cita_no_coincide") {
         out.push({
           nivel: "media",

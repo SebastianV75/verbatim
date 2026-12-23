@@ -28,8 +28,9 @@ export const dictamenPersonaMoral: Plantilla<Extr, FuentesExternas> = {
   consultarFuentes,
   generarAlertas,
   generarDocx,
-  nombreArchivo: (r) => {
-    const rfc = (r.entradas.rfc || "").replace(/[^A-Za-z0-9]/g, "");
+  nombreArchivo: (r, revision) => {
+    const vigente = revision.correcciones["datosGenerales.rfc"]?.trim() || r.entradas.rfc || "";
+    const rfc = vigente.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 13);
     return `dictamen-${rfc || "legal"}.docx`;
   },
   demos: [

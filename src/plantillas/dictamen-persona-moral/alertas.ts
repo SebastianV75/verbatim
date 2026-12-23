@@ -1,27 +1,36 @@
 import type { Alerta, ContextoAlertas, DatoVerificado } from "@/motor/tipos";
 import { normalizarTexto } from "@/motor/citas";
-import { alertasDeRespaldo, fuenteDato } from "@/motor/verificacion";
+import { alertasDeRespaldo, fuenteDato, fuenteDatos, hayDato as hay } from "@/motor/verificacion";
 import type { ExtraccionVerificada, FuentesExternas } from "./esquema";
 
 const n = (s: string | null | undefined) => normalizarTexto(s ?? "");
-const hay = (d: DatoVerificado) => d.valor !== null && d.verificacion !== "no_encontrado";
-const esSi = (d: DatoVerificado) => n(d.valor).startsWith("si");
-const esNo = (d: DatoVerificado) => n(d.valor).startsWith("no");
+// El revisor escribe texto libre: "Sin revocación" no es un sí y "Ninguna" es un no, pero "Ninguna limitación" no lo es.
+const esNo = (d: DatoVerificado) => /^(no|carece)\b|^ningun[ao]?\b(?! (limita|restric))|^sin (facultad|poder)/.test(n(d.valor));
+const estaRevocado = (d: DatoVerificado) =>
+  /^si\b|^(?:(?!\b(?:no|sin|nunca|ningun[ao]?)\b).)*\brevoca(?:d[ao]|cion)\b(?!\W*no\b)/.test(n(d.valor));
+const soloClave = (s: string) => s.toUpperCase().replace(/[^A-ZÑ&0-9]/g, "");
 
 const FORMAS =
   "S\\.? ?A\\.? ?P\\.? ?I\\.? de C\\.? ?V\\.?|S\\.? de R\\.? ?L\\.? de C\\.? ?V\\.?|S\\.? de R\\.? ?L\\.?|S\\.? ?A\\.? de C\\.? ?V\\.?|S\\.? ?A\\.? ?S\\.?|S\\.? ?A\\.?";
 
-/** Denominación vigente: la última reforma que declara un cambio de denominación. */
-export function denominacionVigente(e: ExtraccionVerificada): string | null {
+/** De dónde sale un valor, para no atribuir al expediente lo que escribió el revisor. */
+const origen = (d: DatoVerificado, delExpediente: string, delRevisor: string) => (d.revisado ? delRevisor : delExpediente);
+
+/** Denominación vigente y el dato que la da: la última reforma que declara un cambio de denominación. */
+function denominacionVigente(e: ExtraccionVerificada): { vigente: string | null; dato: DatoVerificado } {
   let vigente = e.datosGenerales.denominacion.valor;
+  let dato: DatoVerificado = e.datosGenerales.denominacion;
   for (const r of e.reformas) {
     const desc = r.descripcion.valor ?? "";
     const m =
       new RegExp(`denominaci[oó]n(?: social)?\\s+a\\s+(.+?(?:${FORMAS}))`, "i").exec(desc) ??
       /denominaci[oó]n(?: social)?\s+a\s+(.+?)(?:\s+y\s+|;|\.|$)/i.exec(desc);
-    if (m) vigente = m[1].trim();
+    if (m) {
+      vigente = m[1].trim();
+      dato = r.descripcion;
+    }
   }
-  return vigente;
+  return { vigente, dato };
 }
 
 /** Cruza extracción y fuentes externas y genera alertas (reglas deterministas). */
@@ -64,7 +73,7 @@ export function generarAlertas(
   }
 
   // 2. Consistencia de datos capturados
-  const vigente = denominacionVigente(e);
+  const { vigente, dato: datoVigente } = denominacionVigente(e);
   if (razonSocialCapturada) {
     const cap = n(razonSocialCapturada);
     // También vale la denominación inscrita en SIGER: la discrepancia con la vigente ya se alerta aparte.
@@ -75,16 +84,16 @@ export function generarAlertas(
       out.push({
         nivel: "alta",
         tipo: "inconsistencia",
-        mensaje: `La razón social capturada ("${razonSocialCapturada}") no coincide con la extraída del expediente ("${vigente ?? g.denominacion.valor}").`,
-        fuente: fuenteDato(g.denominacion),
+        mensaje: `La razón social capturada ("${razonSocialCapturada}") no coincide con la ${origen(datoVigente, "extraída del expediente", "corregida por el revisor")} ("${vigente ?? g.denominacion.valor}").`,
+        fuente: fuenteDato(datoVigente.revisado ? datoVigente : g.denominacion),
       });
     }
   }
-  if (rfcCapturado && g.rfc.valor && n(rfcCapturado) !== n(g.rfc.valor)) {
+  if (rfcCapturado && g.rfc.valor && soloClave(rfcCapturado) !== soloClave(g.rfc.valor)) {
     out.push({
       nivel: "alta",
       tipo: "inconsistencia",
-      mensaje: `El RFC capturado (${rfcCapturado}) no coincide con el extraído del expediente (${g.rfc.valor}).`,
+      mensaje: `El RFC capturado (${rfcCapturado}) no coincide con el ${origen(g.rfc, "extraído del expediente", "corregido por el revisor")} (${g.rfc.valor}).`,
       fuente: fuenteDato(g.rfc),
     });
   }
@@ -94,7 +103,7 @@ export function generarAlertas(
     out.push({
       nivel: "alta",
       tipo: "inconsistencia",
-      mensaje: `La denominación vigente según el expediente ("${vigente}") no coincide con la inscrita en SIGER ("${fuentes.siger.denominacion}"): posible reforma no inscrita.`,
+      mensaje: `La denominación vigente ${origen(datoVigente, "según el expediente", "según la corrección del revisor")} ("${vigente}") no coincide con la inscrita en SIGER ("${fuentes.siger.denominacion}"): posible reforma no inscrita.`,
       fuente: sf,
     });
   }
@@ -106,7 +115,7 @@ export function generarAlertas(
     out.push({
       nivel: "alta",
       tipo: "inconsistencia",
-      mensaje: `El folio mercantil del expediente (${g.folioMercantil.valor}) difiere del consultado en SIGER (${fuentes.siger.folioMercantil}).`,
+      mensaje: `El folio mercantil ${origen(g.folioMercantil, "del expediente", "corregido por el revisor")} (${g.folioMercantil.valor}) difiere del consultado en SIGER (${fuentes.siger.folioMercantil}).`,
       fuente: sf,
     });
   }
@@ -119,7 +128,7 @@ export function generarAlertas(
         nivel: "media",
         tipo: "facultades",
         mensaje: `La reforma ${r.escritura.valor ?? ""} modifica denominación o administración: los poderes otorgados antes de esa fecha (${r.fecha.valor ?? "s/f"}) pueden requerir revisión.`,
-        fuente: fuenteDato(r.descripcion),
+        fuente: fuenteDatos(r.descripcion.revisado ? [] : [r.descripcion], [r.descripcion, r.escritura, r.fecha]),
       });
     }
   }
@@ -129,6 +138,7 @@ export function generarAlertas(
     const nombre = a.nombre.valor ?? "(sin nombre)";
     const f = a.facultades;
     const faltan: string[] = [];
+    const negadas = [f.titulosCredito, f.actosDominio].filter(esNo);
     if (esNo(f.titulosCredito)) faltan.push("títulos de crédito");
     if (esNo(f.actosDominio)) faltan.push("actos de dominio");
     if (faltan.length) {
@@ -136,15 +146,18 @@ export function generarAlertas(
         nivel: "media",
         tipo: "facultades",
         mensaje: `El apoderado ${nombre} no cuenta con facultades para ${faltan.join(" ni ")}.`,
-        fuente: fuenteDato(a.nombre),
+        fuente: fuenteDatos(
+          negadas.every((d) => d.revisado) ? [] : [a.nombre, ...negadas, a.escritura],
+          [...negadas, a.nombre],
+        ),
       });
     }
-    if (esSi(a.revocado)) {
+    if (estaRevocado(a.revocado)) {
       out.push({
         nivel: "alta",
         tipo: "facultades",
         mensaje: `El poder del apoderado ${nombre} aparece revocado.`,
-        fuente: fuenteDato(a.revocado) ?? fuenteDato(a.nombre),
+        fuente: fuenteDatos(a.revocado.revisado ? [] : [a.revocado, a.nombre, a.escritura], [a.revocado, a.nombre]),
       });
     }
   }

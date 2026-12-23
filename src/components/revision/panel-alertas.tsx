@@ -45,6 +45,7 @@ export function ListaAlertas({
   slug,
   documentos,
   nombres,
+  corregido,
   onAbrir,
 }: {
   alertas: Alerta[];
@@ -52,13 +53,22 @@ export function ListaAlertas({
   documentos: string[];
   /** Ruta de dato -> nombre legible, para los mensajes que citan una ruta. */
   nombres: Map<string, string>;
+  /** Hay correcciones: estas alertas son anteriores a ellas. */
+  corregido: boolean;
   onAbrir: (documento: string, pagina: number) => void;
 }) {
   const legible = (m: string) =>
     fechasLegibles(m.replace(/\(([\w.[\]]+)\)/g, (todo, ruta) => (nombres.has(ruta) ? `(${nombres.get(ruta)})` : todo)));
 
+  const aviso = corregido && (
+    <p className="flex items-start gap-2 rounded-lg bg-superficie p-4 text-sm text-texto-2 shadow-suave">
+      <IconoInfo className="mt-0.5 size-4 shrink-0" /> Las alertas de esta pantalla se calcularon antes de tus
+      correcciones. El Word las vuelve a calcular con los valores corregidos.
+    </p>
+  );
+
   if (alertas.length === 0) {
-    return (
+    return aviso || (
       <p className="flex items-start gap-2 rounded-lg bg-superficie p-4 text-sm text-exito shadow-suave">
         <IconoSello className="mt-0.5 size-4 shrink-0" /> Sin alertas. Revisa los datos y elige el estatus.
       </p>
@@ -66,20 +76,23 @@ export function ListaAlertas({
   }
   const ordenadas = ORDEN.flatMap((n) => alertas.filter((a) => a.nivel === n));
   return (
-    <ol className="space-y-3">
-      {ordenadas.map((a, i) => {
-        const nv = NIVELES[a.nivel as keyof typeof NIVELES] ?? NIVELES.baja;
-        return (
-          <li key={i} className="rounded-lg bg-superficie p-4 shadow-suave">
-            <p className={`flex items-center gap-1.5 text-xs font-semibold ${nv.color}`}>
-              <nv.Icono className="size-4 shrink-0" />
-              {nv.titulo}
-            </p>
-            <p className="mt-1.5 break-words text-[13.5px] leading-[1.5] text-texto">{legible(a.mensaje)}</p>
-            {a.fuente && <Origen fuente={a.fuente} slug={slug} documentos={documentos} onAbrir={onAbrir} />}
-          </li>
-        );
-      })}
-    </ol>
+    <div className="space-y-3">
+      {aviso}
+      <ol className="space-y-3">
+        {ordenadas.map((a, i) => {
+          const nv = NIVELES[a.nivel as keyof typeof NIVELES] ?? NIVELES.baja;
+          return (
+            <li key={i} className="rounded-lg bg-superficie p-4 shadow-suave">
+              <p className={`flex items-center gap-1.5 text-xs font-semibold ${nv.color}`}>
+                <nv.Icono className="size-4 shrink-0" />
+                {nv.titulo}
+              </p>
+              <p className="mt-1.5 break-words text-[13.5px] leading-[1.5] text-texto">{legible(a.mensaje)}</p>
+              {a.fuente && <Origen fuente={a.fuente} slug={slug} documentos={documentos} onAbrir={onAbrir} />}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }

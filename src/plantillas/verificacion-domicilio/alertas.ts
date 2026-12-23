@@ -1,12 +1,13 @@
 import { diaDe } from "@/lib/cuota";
 import type { Alerta, ContextoAlertas, DatoVerificado } from "@/motor/tipos";
-import { alertasDeRespaldo, fuenteDato } from "@/motor/verificacion";
+import { alertasDeRespaldo, fuenteDato, hayDato as hay } from "@/motor/verificacion";
 import type { ExtraccionVerificada, FuentesDomicilio } from "./esquema";
-import { limpiar, limpiarDireccion } from "./normalizar";
+import { fechaISO, limpiar, limpiarDireccion } from "./normalizar";
 
 export const MESES_VIGENCIA = 3;
 
-const hay = (d: DatoVerificado) => d.valor !== null && d.verificacion !== "no_encontrado";
+/** De dónde sale el valor de un dato, para no atribuir al comprobante lo que escribió el revisor. */
+const origen = (d: DatoVerificado) => (d.revisado ? "según la corrección del revisor" : "del comprobante");
 
 /** Fecha límite: la de consulta menos los meses de vigencia (AAAA-MM-DD). */
 function fechaLimite(fechaConsulta: string): string {
@@ -47,14 +48,15 @@ export function generarAlertas(
   }
 
   // 2. Antigüedad
-  const emision = e.fechaEmision.valor;
-  if (hay(e.fechaEmision) && emision) {
+  const escrita = e.fechaEmision.valor;
+  if (hay(e.fechaEmision) && escrita) {
+    const emision = fechaISO(escrita);
     const fuente = fuenteDato(e.fechaEmision);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(emision) || Number.isNaN(Date.parse(emision))) {
+    if (!emision) {
       out.push({
         nivel: "media",
         tipo: "vigencia",
-        mensaje: `No se pudo interpretar la fecha de emisión ("${emision}"); revisar la antigüedad a mano.`,
+        mensaje: `No se pudo interpretar la fecha de emisión ("${escrita}"); revisar la antigüedad a mano.`,
         fuente,
       });
     } else if (emision > hoy) {
@@ -79,7 +81,7 @@ export function generarAlertas(
     out.push({
       nivel: "alta",
       tipo: "inconsistencia",
-      mensaje: `El titular del comprobante ("${e.titular.valor}") no coincide con el declarado ("${entradas.nombre}").`,
+      mensaje: `El titular ${origen(e.titular)} ("${e.titular.valor}") no coincide con el declarado ("${entradas.nombre}").`,
       fuente: fuenteDato(e.titular),
     });
   }
@@ -89,12 +91,12 @@ export function generarAlertas(
     const declarado = ` ${limpiarDireccion(entradas.domicilioDeclarado)} `;
     const contiene = (v: string) => declarado.includes(` ${limpiarDireccion(v)} `);
     const cpDeclarado = entradas.domicilioDeclarado.match(/\b\d{5}\b/g)?.at(-1);
-    const cp = dom.codigoPostal.valor;
-    if (cp && cpDeclarado && cp.trim() !== cpDeclarado) {
+    const cp = dom.codigoPostal.valor?.match(/\b\d{5}\b/)?.[0] ?? dom.codigoPostal.valor?.trim();
+    if (cp && cpDeclarado && cp !== cpDeclarado) {
       out.push({
         nivel: "alta",
         tipo: "domicilio",
-        mensaje: `El código postal del comprobante (${cp}) no coincide con el declarado (${cpDeclarado}).`,
+        mensaje: `El código postal ${origen(dom.codigoPostal)} (${cp}) no coincide con el declarado (${cpDeclarado}).`,
         fuente: fuenteDato(dom.codigoPostal),
       });
     }
@@ -107,7 +109,7 @@ export function generarAlertas(
         out.push({
           nivel: "alta",
           tipo: "domicilio",
-          mensaje: `${nombre} del comprobante ("${d.valor}") no coincide con el domicilio declarado.`,
+          mensaje: `${nombre} ${origen(d)} ("${d.valor}") no coincide con el domicilio declarado.`,
           fuente: fuenteDato(d),
         });
       }

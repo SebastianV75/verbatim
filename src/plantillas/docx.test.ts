@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import JSZip from "jszip";
+import { exportar } from "@/motor/exportar";
 import { procesar } from "@/motor/proceso";
 import { Revision, type ResultadoConsulta } from "@/motor/tipos";
 import { obtenerPlantilla } from "@/plantillas";
@@ -16,9 +17,8 @@ async function word(
   const demo = plantilla.demos.find((d) => d.slug === slug)!;
   const resultado = await procesar({ plantilla, entradas: demo.entradas, archivos: [], demo: slug });
   ajustar(resultado);
-  const zip = await JSZip.loadAsync(
-    await plantilla.generarDocx(resultado, Revision.parse({ estatus: "procedente", ...revision })),
-  );
+  const { nombre, archivo } = await exportar(plantilla, resultado, Revision.parse({ estatus: "procedente", ...revision }));
+  const zip = await JSZip.loadAsync(archivo);
   const xml = (n: string) => zip.file(n)!.async("string");
   const texto = (s: string) =>
     s
@@ -41,7 +41,7 @@ async function word(
     const i = parrafos.findIndex((p) => p.startsWith(inicio));
     return parrafos.slice(i, i + celdas).map((p) => p.replace(/\[(\d+)\]/g, (_, n) => ` {${notas.get(n)}}`));
   };
-  return { parrafos, linea, fila };
+  return { nombre, parrafos, linea, fila, todo: parrafos.join("\n") };
 }
 
 const DICTAMEN = "dictamen-persona-moral";
@@ -130,4 +130,109 @@ test("las observaciones conservan sus saltos de línea", async () => {
   assert.ok(dictamen.parrafos.includes(observaciones));
   const ficha = await word(DOMICILIO, "domicilio-correcto", { observaciones });
   assert.ok(ficha.parrafos.includes(`Observaciones del revisor: ${observaciones}`));
+});
+
+test("las alertas del Word siguen las correcciones de facultades y revocación", async () => {
+  const antes = await word(DICTAMEN, "empresa-con-problemas", {});
+  assert.match(antes.todo, /Iván Eduardo Salgado Preciado no cuenta con facultades para títulos de crédito ni actos de dominio/);
+  assert.doesNotMatch(antes.todo, /Las alertas toman en cuenta/);
+
+  const dominio = await word(DICTAMEN, "empresa-con-problemas", {
+    correcciones: { "apoderados[0].facultades.actosDominio": "Sí" },
+  });
+  assert.match(dominio.todo, /Iván Eduardo Salgado Preciado no cuenta con facultades para títulos de crédito\./);
+  assert.doesNotMatch(dominio.todo, /actos de dominio/);
+  assert.match(dominio.todo, /Las alertas toman en cuenta las correcciones/);
+
+  const revocado = await word(DICTAMEN, "empresa-con-problemas", { correcciones: { "apoderados[0].revocado": "Sí" } });
+  const i = revocado.parrafos.findIndex((p) => /Iván Eduardo Salgado Preciado aparece revocado/.test(p));
+  assert.equal(revocado.parrafos[i + 1], "Corregido por el abogado revisor");
+});
+
+test("una corrección quita la alerta de dato faltante y no se presenta como dato del expediente", async () => {
+  const quitarFolio = (r: ResultadoConsulta) => {
+    const g = (r.extraccion as { datosGenerales: Record<string, object> }).datosGenerales;
+    g.folioMercantil = { valor: null, documento: null, pagina: null, cita: null, verificacion: "no_encontrado" };
+  };
+  const falta = await word(DICTAMEN, "empresa-limpia", {}, quitarFolio);
+  assert.match(falta.todo, /No se encontró folio mercantil en el expediente/);
+  const { todo } = await word(
+    DICTAMEN,
+    "empresa-limpia",
+    { correcciones: { "datosGenerales.folioMercantil": "N-1", "datosGenerales.rfc": "XAXX010101000" } },
+    quitarFolio,
+  );
+  assert.doesNotMatch(todo, /No se encontró folio mercantil/);
+  assert.match(todo, /El folio mercantil corregido por el revisor \(N-1\) difiere del consultado en SIGER/);
+  assert.match(todo, /El RFC capturado \(CVN190315AB1\) no coincide con el corregido por el revisor \(XAXX010101000\)/);
+});
+
+test("una corrección quita la alerta de cita no encontrada de ese dato", async () => {
+  const romperCita = (r: ResultadoConsulta) => {
+    (r.extraccion as { objetoSocial: { verificacion: string } }).objetoSocial.verificacion = "cita_no_coincide";
+  };
+  const antes = await word(DICTAMEN, "empresa-limpia", {}, romperCita);
+  assert.match(antes.todo, /Dato sin respaldo en el documento \(objetoSocial\)/);
+  const { todo } = await word(DICTAMEN, "empresa-limpia", { correcciones: { objetoSocial: "Comercio" } }, romperCita);
+  assert.doesNotMatch(todo, /Dato sin respaldo/);
+});
+
+test("las alertas de la ficha de domicilio siguen las correcciones", async () => {
+  const antes = await word(DOMICILIO, "domicilio-con-observaciones", {});
+  assert.match(antes.todo, /El código postal del comprobante \(31183\) no coincide con el declarado \(31136\)/);
+  const { todo } = await word(DOMICILIO, "domicilio-con-observaciones", {
+    correcciones: { "domicilio.codigoPostal": "31136" },
+  });
+  assert.doesNotMatch(todo, /no coincide con el declarado \(31136\)/);
+  assert.match(todo, /Las alertas toman en cuenta las correcciones/);
+  const otro = await word(DOMICILIO, "domicilio-correcto", { correcciones: { titular: "Otra Persona" } });
+  assert.match(otro.todo, /El titular según la corrección del revisor \("Otra Persona"\) no coincide con el declarado .*\(Corregido por el abogado revisor\)/);
+});
+
+test("el nombre del archivo usa el RFC corregido", async () => {
+  assert.equal((await word(DICTAMEN, "empresa-con-problemas", {})).nombre, "dictamen-GIS180622KX4.docx");
+  const { nombre } = await word(DICTAMEN, "empresa-con-problemas", { correcciones: { "datosGenerales.rfc": " sam-180622-ab1 " } });
+  assert.equal(nombre, "dictamen-SAM180622AB1.docx");
+});
+
+test("las alertas entienden lo que el revisor escribe con sus palabras", async () => {
+  const facultades = async (dominio: string, revocado: string) =>
+    (
+      await word(DICTAMEN, "empresa-con-problemas", {
+        correcciones: { "apoderados[0].facultades.actosDominio": dominio, "apoderados[0].revocado": revocado },
+      })
+    ).todo;
+  for (const no of ["Ninguna", "Sin facultades", "no cuenta"]) assert.match(await facultades(no, "No"), /ni actos de dominio\./, no);
+  for (const si of ["Sí", "Sin limitaciones", "Ninguna limitación"]) assert.doesNotMatch(await facultades(si, "No"), /actos de dominio/, si);
+  for (const no of ["Sin revocación", "No revocado", "No ha sido revocado", "Revocación: no"]) assert.doesNotMatch(await facultades("Sí", no), /aparece revocado/, no);
+  for (const si of ["Sí", "Revocado", "Fue revocado en 2023", "Poder revocado", "Revocación parcial"]) assert.match(await facultades("Sí", si), /aparece revocado/, si);
+
+  const rfc = await word(DICTAMEN, "empresa-limpia", { correcciones: { "datosGenerales.rfc": "cvn-190315-ab1" } });
+  assert.doesNotMatch(rfc.todo, /RFC capturado/);
+
+  const domicilio = async (correcciones: Record<string, string>) =>
+    (await word(DOMICILIO, "domicilio-con-observaciones", { correcciones })).todo;
+  assert.doesNotMatch(await domicilio({ "domicilio.codigoPostal": "C.P. 31136" }), /El código postal/);
+  for (const f of ["1 de enero de 2020", "1 ene 2020", "01/01/2020"])
+    assert.match(await domicilio({ fechaEmision: f }), /más de 3 meses de antigüedad: emitido el 2020-01-01/, f);
+  assert.match(await domicilio({ fechaEmision: "31/02/2020" }), /No se pudo interpretar la fecha de emisión \("31\/02\/2020"\)/);
+});
+
+test("la fuente de una alerta distingue lo que corrigió el revisor de lo que dice el expediente", async () => {
+  const fuenteDe = async (correcciones: Record<string, string>, alerta: RegExp) => {
+    const { parrafos } = await word(DICTAMEN, "empresa-con-problemas", { correcciones });
+    return parrafos[parrafos.findIndex((p) => alerta.test(p)) + 1];
+  };
+  const mixta = /^\S+\.pdf p\. \d+; con valores corregidos por el abogado revisor$/;
+  assert.match(await fuenteDe({}, /La reforma 37,481/), /^reforma-estatutos\.pdf p\. \d+$/);
+  assert.match(await fuenteDe({ "reformas[0].escritura": "9,999" }, /La reforma 9,999/), mixta);
+  assert.match(await fuenteDe({ "apoderados[0].nombre": "Juan Pérez" }, /Juan Pérez no cuenta/), mixta);
+});
+
+test("sin consultas externas, la nota de las alertas no las menciona", async () => {
+  const { todo } = await word(DICTAMEN, "empresa-limpia", { correcciones: { objetoSocial: "Comercio" } }, (r) => {
+    r.fuentes = null;
+  });
+  assert.match(todo, /Las alertas toman en cuenta/);
+  assert.doesNotMatch(todo, /consultas externas se hicieron/);
 });

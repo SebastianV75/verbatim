@@ -77,7 +77,7 @@ export interface Plantilla<E = unknown, F = unknown> {
   generarAlertas(ctx: ContextoAlertas<E, F>): Alerta[];
   generarDocx(resultado: ResultadoConsulta<E, F>, revision: Revision, sello?: Sello): Promise<Buffer>;
   /** Nombre del archivo de descarga; si falta se usa `<id>.docx`. */
-  nombreArchivo?(resultado: ResultadoConsulta<E, F>): string;
+  nombreArchivo?(resultado: ResultadoConsulta<E, F>, revision: Revision): string;
   demos: Demo[];
 }
 ```
@@ -179,7 +179,7 @@ Errores: `{ "error": "..." }` con 400 (formulario inválido, sin expediente, sin
 
 En una demo basta `{ "plantilla", "demo": "<slug>", "revision" }`: el servidor ignora cualquier `resultado` enviado, recalcula el resultado desde el expediente ficticio y marca el Word como «DEMOSTRACIÓN». En un resultado real, el Word termina con el bloque «Elaborado por» (usuario, correo, despacho y fecha, leídos de Clerk).
 
-Valida `resultado` con `plantilla.esquemaResultado` y `revision` con `Revision`. Respuesta 200: el `.docx` (`Content-Disposition: attachment`; el nombre lo define `nombreArchivo` de la plantilla: `dictamen-<rfc>.docx` o `dictamen-legal.docx` en el dictamen, `ficha-domicilio-<titular>.docx` en la ficha). Errores: 401 o 403 sin sesión, sin despacho o sin rol de socio (resultado real); 400 por validación; 404 por plantilla o demo desconocidos.
+Valida `resultado` con `plantilla.esquemaResultado` y `revision` con `Revision`. Respuesta 200: el `.docx` (`Content-Disposition: attachment`; el nombre lo define `nombreArchivo` de la plantilla: `dictamen-<rfc>.docx` (con el RFC corregido, si lo hay) o `dictamen-legal.docx` en el dictamen, `ficha-domicilio-<titular>.docx` en la ficha). Antes de generar el Word, `exportar()` (`src/motor/exportar.ts`) vuelve a calcular las alertas con las correcciones; las fuentes externas no se consultan otra vez, y el documento lo dice. Errores: 401 o 403 sin sesión, sin despacho o sin rol de socio (resultado real); 400 por validación; 404 por plantilla o demo desconocidos.
 
 ### `GET /api/documento?slug=<demo>&nombre=<archivo>.pdf`
 
