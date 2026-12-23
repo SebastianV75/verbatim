@@ -78,10 +78,19 @@ test("el RFC lleva la nota de su fuente, o dice que solo lo capturó el usuario"
 });
 
 test("un RFC y una denominación corregidos también cambian en el título", async () => {
-  const { parrafos } = await word(DICTAMEN, "empresa-con-problemas", {
+  const { parrafos, linea } = await word(DICTAMEN, "empresa-con-problemas", {
     correcciones: { "datosGenerales.rfc": "SAM180622AB1", "datosGenerales.denominacion": "Sierra Alta, S.A." },
   });
   assert.ok(parrafos.includes("Sierra Alta, S.A. — RFC SAM180622AB1"));
+  assert.match(linea("RFC: ")!, /^RFC: SAM180622AB1 \{Corregido por el abogado revisor/);
+  assert.match(linea("Denominación: ")!, /^Denominación: Sierra Alta, S\.A\. \{Corregido por el abogado revisor/);
+});
+
+test("si el revisor confirma el RFC capturado, la nota dice que fue el revisor", async () => {
+  const { linea } = await word(DICTAMEN, "empresa-con-problemas", {
+    correcciones: { "datosGenerales.rfc": "GIS180622KX4" },
+  });
+  assert.match(linea("RFC: ")!, /^RFC: GIS180622KX4 \{Corregido por el abogado revisor/);
 });
 
 test("un «no» sin cita se escribe como No; corregido, la nota dice que el original no traía cita", async () => {
@@ -103,6 +112,16 @@ test("la fecha del documento es la de la consulta, en horario de México", async
   const ficha = await word(DOMICILIO, "domicilio-correcto", {}, tarde);
   assert.ok(ficha.parrafos.includes("Fecha de consulta: 2026-12-23"));
   assert.ok(ficha.parrafos.includes("Fecha: 2026-12-23"));
+});
+
+test("la antigüedad del comprobante se cuenta con el mismo día que imprime la ficha", async () => {
+  const plantilla = obtenerPlantilla(DOMICILIO)!;
+  const { extraccion } = await procesar({ plantilla, entradas: {}, archivos: [], demo: "domicilio-correcto" });
+  (extraccion as { fechaEmision: { valor: string } }).fechaEmision.valor = "2026-09-23";
+  const vencido = (generadoEn: string) =>
+    plantilla.generarAlertas({ extraccion, fuentes: null, entradas: {}, generadoEn }).some((a) => /3 meses/.test(a.mensaje));
+  assert.equal(vencido("2026-12-24T01:30:00.000Z"), false); // 23 de diciembre, 19:30 en México
+  assert.equal(vencido("2026-12-24T18:00:00.000Z"), true);
 });
 
 test("las observaciones conservan sus saltos de línea", async () => {

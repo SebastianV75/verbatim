@@ -120,7 +120,7 @@ pnpm lint
 npx tsx scripts/probar-extraccion.ts [slug...]    # extracción real contra los demos del dictamen (requiere clave de modelo)
 ```
 
-No hay pruebas automáticas en el repositorio. Para comprobar la verificación de citas sin ninguna clave, ver [docs/evaluacion.md](docs/evaluacion.md#cómo-comprobar-la-verificación-de-citas).
+`pnpm test` no necesita claves ni red. Para comprobar la verificación de citas a mano, ver [docs/evaluacion.md](docs/evaluacion.md#cómo-comprobar-la-verificación-de-citas).
 
 ### Medición con extracción real
 

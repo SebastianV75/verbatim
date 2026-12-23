@@ -34,8 +34,7 @@ export async function generarDocx(
   const fecha = diaDe(new Date(resultado.generadoEn));
   const c = new Constructor(revision.correcciones ?? {}, fecha);
   const razonSocial = c.vigente("datosGenerales.denominacion", resultado.entradas.razonSocial ?? "");
-  const rfcCapturado = resultado.entradas.rfc ?? "";
-  const rfc = c.vigente("datosGenerales.rfc", rfcCapturado);
+  const rfc = c.vigente("datosGenerales.rfc", resultado.entradas.rfc ?? "");
   const g = e.datosGenerales;
   const abogado = revision.abogado?.trim() ?? "";
   const hijos: (Paragraph | Table)[] = [];
@@ -54,7 +53,7 @@ export async function generarDocx(
   );
 
   // Sin RFC en el expediente ni corrección, queda el que capturó el usuario, y se dice.
-  const soloCapturado = rfc && rfc === rfcCapturado && g.rfc.valor === null;
+  const soloCapturado = rfc && g.rfc.valor === null && !revision.correcciones["datosGenerales.rfc"]?.trim();
 
   // 1
   hijos.push(h1("1. Datos generales"));
