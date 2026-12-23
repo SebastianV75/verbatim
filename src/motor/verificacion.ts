@@ -95,6 +95,17 @@ export function fuenteDato(d: DatoVerificado): string | undefined {
 }
 
 /**
+ * Fuente de una alerta que se apoya en varios datos: el documento del primero de `base` que siga
+ * saliendo del expediente y, si el revisor corrigió alguno de los `mostrados`, también se dice.
+ */
+export function fuenteDatos(base: DatoVerificado[], mostrados: DatoVerificado[]): string | undefined {
+  const delExpediente = base.find((d) => d.revisado !== "corregido" && d.documento);
+  const corregido = mostrados.find((d) => d.revisado === "corregido");
+  if (!delExpediente) return corregido && fuenteDato(corregido);
+  return `${fuenteDato(delExpediente)}${corregido ? "; con valores corregidos por el abogado revisor" : ""}`;
+}
+
+/**
  * Alertas genéricas de calidad de respaldo: citas que no aparecen en el texto
  * y documentos escaneados que requieren verificación visual.
  */

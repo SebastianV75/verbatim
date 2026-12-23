@@ -94,7 +94,7 @@ export async function generarDocx(
       );
     }
   } else hijos.push(parrafo([t("No se generaron alertas.")]));
-  hijos.push(...notaDeAlertas(revision));
+  hijos.push(...notaDeAlertas(revision, resultado.fuentes !== null));
 
   hijos.push(
     seccion("Conclusión"),

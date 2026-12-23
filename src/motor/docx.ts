@@ -124,14 +124,14 @@ export const lineas = (texto: string) =>
   texto.split(/\r\n?|\n/).map((text, i) => new TextRun({ text, font: FUENTE, break: i ? 1 : 0 }));
 
 /** Debajo de las alertas de un documento con cambios del revisor: qué parte de ellas es anterior a la revisión. */
-export const notaDeAlertas = ({ correcciones, confirmados }: Revision): Paragraph[] =>
+export const notaDeAlertas = ({ correcciones, confirmados }: Revision, hayConsultas: boolean): Paragraph[] =>
   confirmados.length || Object.values(correcciones).some((c) => c.trim())
     ? [
         new Paragraph({
           spacing: { before: 80, after: 80 },
           children: [
             t(
-              "Las alertas toman en cuenta las correcciones y confirmaciones del abogado revisor. Las consultas externas se hicieron antes de la revisión, con los datos originales.",
+              `Las alertas toman en cuenta las correcciones y confirmaciones del abogado revisor.${hayConsultas ? " Las consultas externas se hicieron antes de la revisión, con los datos originales." : ""}`,
               { italics: true, size: 18 },
             ),
           ],
