@@ -1,13 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { urlDocumento } from "../archivos";
 import { banderaDe } from "../banderas";
 import type { Seccion } from "../extraccion";
 import { fechasLegibles } from "../formato";
 import { IconoCheck, IconoChevron, IconoLapiz } from "../iconos";
 import { ChipFuente } from "./fuente";
-import { ESTADOS, estadoDe, idFila, type FilaDato } from "./modelo";
+import { ESTADOS, estadoDe, idFila, type Estado, type FilaDato } from "./modelo";
 
 const ROMANOS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV"];
 
@@ -97,6 +97,47 @@ export function TablaSeccion({ seccion, numero, ...resto }: Props) {
   );
 }
 
+const MARCA_CITA: Partial<Record<Estado, string>> = {
+  verificado: "marca",
+  visual: "marca-visual",
+  no_coincide: "line-through decoration-error",
+};
+
+/** Cita textual de la fuente. Solo ofrece desplegarla cuando no cabe en tres líneas. */
+function Cita({ texto, estado, nombre }: { texto: string; estado: Estado; nombre: string }) {
+  const parrafo = useRef<HTMLParagraphElement>(null);
+  const [abierta, setAbierta] = useState(false);
+  const [cortada, setCortada] = useState(false);
+
+  useEffect(() => {
+    const el = parrafo.current;
+    if (!el || abierta) return;
+    const ro = new ResizeObserver(() => setCortada(el.scrollHeight > el.clientHeight + 1));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [texto, abierta]);
+
+  return (
+    <div className="mt-1 max-w-[64ch]">
+      <p ref={parrafo} className={`break-words text-[13.5px] leading-[1.6] text-texto-2 ${abierta ? "" : "line-clamp-3"}`}>
+        <span className="sr-only">Cita textual: </span>“<span className={MARCA_CITA[estado]}>{texto}</span>”
+      </p>
+      {cortada && (
+        <button
+          type="button"
+          aria-expanded={abierta}
+          onClick={() => setAbierta(!abierta)}
+          className="inline-flex min-h-11 items-center gap-1 rounded-sm text-xs font-medium text-texto-3 hover:text-texto lg:min-h-6"
+        >
+          <IconoChevron className={`size-3.5 transition-transform duration-150 ${abierta ? "rotate-180" : ""}`} />
+          {abierta ? "Ver menos" : "Ver completa"}
+          <span className="sr-only"> la cita de {nombre}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Dato({
   fila,
   slug,
@@ -130,7 +171,6 @@ function Dato({
   const mostrado = editado ? correccion : (dato.valor ?? "");
   const nombre = fila.contexto ? `${fila.etiqueta}, ${fila.contexto}` : fila.etiqueta;
   const volver = useRef(false);
-  const [citaAbierta, setCitaAbierta] = useState(false);
 
   // Elegida: la fila se levanta y sobresale de la tabla. Aceptada: tinte verde.
   const fondo = seleccionada ? "bg-elevada" : aceptado ? "bg-exito-suave" : "bg-superficie @2xl:bg-transparent";
@@ -170,7 +210,7 @@ function Dato({
               }
             }}
             onClick={() => onEditar(fila.id)}
-            aria-label={`Corregir ${nombre}: ${mostrado || "Sin dato en el expediente"}${noCoincide && !editado ? " (cita no coincide)" : ""}`}
+            aria-label={`Corregir ${nombre}: ${mostrado ? fechasLegibles(mostrado) : "Sin dato en el expediente"}${noCoincide && !editado ? " (cita no coincide)" : ""}`}
             className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-start gap-2 rounded-md px-2 py-1 text-left transition-colors duration-150 hover:bg-relleno @2xl:min-h-8"
           >
             <span className="min-w-0 flex-1 break-words">
@@ -201,29 +241,7 @@ function Dato({
         )}
 
         {dato.cita ? (
-          <button
-            type="button"
-            aria-expanded={citaAbierta}
-            aria-label={`Cita textual: ${dato.cita}`}
-            onClick={() => setCitaAbierta(!citaAbierta)}
-            className="mt-1 block min-h-11 w-full max-w-[64ch] rounded-sm text-left lg:min-h-0"
-          >
-            <span
-              className={`break-words text-[13.5px] leading-[1.6] text-texto-2 ${citaAbierta ? "block" : "line-clamp-3"}`}
-            >
-              “
-              {noCoincide ? (
-                <span className="line-through decoration-error">{dato.cita}</span>
-              ) : (
-                <span className={estado === "visual" ? "marca-visual" : estado === "verificado" ? "marca" : ""}>{dato.cita}</span>
-              )}
-              ”
-            </span>
-            <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-texto-3">
-              <IconoChevron className={`size-3.5 transition-transform duration-150 ${citaAbierta ? "rotate-180" : ""}`} />
-              {citaAbierta ? "Ver menos" : "Ver completa"}
-            </span>
-          </button>
+          <Cita texto={dato.cita} estado={estado} nombre={nombre} />
         ) : estado === "no_encontrado" ? (
           <p className="mt-1 text-[13.5px] text-texto-3">Ningún documento menciona este dato. Captúralo o déjalo vacío.</p>
         ) : null}

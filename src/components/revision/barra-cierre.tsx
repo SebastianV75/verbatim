@@ -3,11 +3,11 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { useAuth } from "@clerk/nextjs";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SIN_DESPACHO, SIN_SESION, SOLO_SOCIO } from "@/lib/mensajes";
 import { Estatus } from "@/motor/tipos";
 import { humanizar } from "../etiquetas";
-import { IconoAlerta, IconoCheck, IconoDescarga, IconoGiro } from "../iconos";
+import { IconoAlerta, IconoCheck, IconoDescarga, IconoGiro, IconoX } from "../iconos";
 import { useMedia } from "../usar-media";
 
 const TEXTO: Partial<Record<Estatus, string>> = {
@@ -19,8 +19,15 @@ const TEXTO: Partial<Record<Estatus, string>> = {
 const CAMPO =
   "block w-full rounded-md border border-control bg-superficie px-3 text-base text-texto shadow-campo transition-colors duration-150 hover:border-texto-3 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-enlace sm:text-sm";
 
-/** Etiqueta corta del segmento a ≥1280 px, donde la barra cabe en una sola fila. */
+/** Etiqueta corta del segmento a ≥1024 px, donde la barra cabe en una sola fila. */
 const CORTO: Partial<Record<Estatus, string>> = { procedente_con_observaciones: "Con observaciones" };
+
+/** Motivo del bloqueo cuando la barra es de una fila. */
+const BLOQUEO_CORTO: Record<string, string> = {
+  [SIN_SESION]: "Inicia sesión",
+  [SIN_DESPACHO]: "Elige un despacho",
+  [SOLO_SOCIO]: "Solo el socio descarga",
+};
 
 export function BarraCierre({
   resultado,
@@ -39,17 +46,18 @@ export function BarraCierre({
   const [descargando, setDescargando] = useState(false);
   const [mensaje, setMensaje] = useState<{ error: boolean; texto: string } | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const boton = useRef<HTMLButtonElement>(null);
   const n = Object.keys(correcciones).length;
-  // A ≥1280 px la barra es de una fila: las observaciones crecen solo al enfocarlas, con CSS.
-  const fila = useMedia("(min-width: 80rem)");
+  // A ≥1024 px la barra es de una fila: las observaciones crecen solo al enfocarlas, con CSS.
+  const fila = useMedia("(min-width: 64rem)");
 
-  // Crece con el texto hasta 3 líneas.
-  function ajustar() {
+  // En la barra apilada crece con el texto, hasta 3 líneas; en una fila manda el CSS.
+  useEffect(() => {
     const el = area.current;
-    if (!el || fila) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 84)}px`;
-  }
+    if (!el) return;
+    el.style.height = fila ? "" : "auto";
+    if (!fila) el.style.height = `${Math.min(el.scrollHeight, 84)}px`;
+  }, [observaciones, fila]);
 
   const demo = resultado.modo === "demo" ? resultado.slug : undefined;
   // Solo orienta la interfaz: quien decide es /api/dictamen.
@@ -116,15 +124,27 @@ export function BarraCierre({
           : n === 1
             ? "Incluye 1 corrección."
             : `Incluye ${n} correcciones.`;
+  const corta = sinDatos
+    ? "Sin datos extraídos"
+    : bloqueo
+      ? (BLOQUEO_CORTO[bloqueo] ?? bloqueo)
+      : !estatus
+        ? "Elige el estatus"
+        : n === 0
+          ? "Sin correcciones"
+          : n === 1
+            ? "1 corrección"
+            : `${n} correcciones`;
+  const listo = !!mensaje && !mensaje.error;
 
   return (
     <>
-      {/* A ≥1280 px la barra va fija y ocupa el ancho de la tabla y el panel: este espacio evita que tape el final. */}
-      <div aria-hidden className="mt-auto hidden h-[4.75rem] xl:block" />
-      <section aria-label="Decisión del documento" className="z-20 mt-auto bg-superficie pb-[env(safe-area-inset-bottom)] shadow-barra lg:sticky lg:bottom-0 xl:fixed xl:bottom-0 xl:left-[15.5rem] xl:right-0 xl:mt-0 xl:h-[4.75rem] xl:pb-0">
-        <div className="grid gap-x-6 gap-y-4 px-4 py-4 sm:px-6 xl:h-full xl:grid-cols-[auto_minmax(0,1fr)_13rem_auto] xl:items-end xl:gap-x-4 xl:gap-y-0 xl:py-[0.625rem]">
-          <div className="min-w-0 xl:order-1">
-            <span id="etq-estatus" className="block text-xs font-medium text-texto-2 xl:leading-4">
+      {/* A ≥1024 px la barra va fija y ocupa el ancho de la tabla y el panel: este espacio evita que tape el final. */}
+      <div aria-hidden className="mt-auto hidden h-[4.75rem] lg:block" />
+      <section aria-label="Decisión del documento" className="z-20 mt-auto bg-superficie pb-[env(safe-area-inset-bottom)] shadow-barra lg:fixed lg:bottom-0 lg:left-0 xl:left-[15.5rem] lg:right-0 lg:mt-0 lg:h-[4.75rem] lg:pb-0">
+        <div className="grid gap-x-6 gap-y-4 px-4 py-4 sm:px-6 lg:h-full lg:grid-cols-[auto_minmax(0,1fr)_13rem_auto] lg:items-end lg:gap-x-4 lg:gap-y-0 lg:py-[0.625rem]">
+          <div className="min-w-0">
+            <span id="etq-estatus" className="block text-xs font-medium text-texto-2 lg:leading-4">
               Estatus del documento
             </span>
             <ToggleGroup
@@ -142,12 +162,12 @@ export function BarraCierre({
                   value={e}
                   aria-label={TEXTO[e] ?? humanizar(e)}
                   title={TEXTO[e] ?? humanizar(e)}
-                  className="presionable flex h-11 items-center justify-center whitespace-nowrap rounded-[5px] px-4 text-[13px] font-medium text-texto-2 outline-none not-data-[pressed]:hover:bg-elevada not-data-[pressed]:hover:text-texto not-data-[pressed]:hover:shadow-suave focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-enlace data-[pressed]:bg-acento data-[pressed]:text-sobre-acento data-[pressed]:shadow-boton sm:h-10 xl:h-[2.125rem] xl:px-3"
+                  className="presionable flex h-11 items-center justify-center whitespace-nowrap rounded-[5px] px-4 text-[13px] font-medium text-texto-2 outline-none not-data-[pressed]:hover:bg-elevada not-data-[pressed]:hover:text-texto not-data-[pressed]:hover:shadow-suave focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-enlace data-[pressed]:bg-acento data-[pressed]:text-sobre-acento data-[pressed]:shadow-boton sm:h-10 lg:h-[2.125rem] lg:px-3"
                 >
                   {CORTO[e] ? (
                     <>
-                      <span className="xl:hidden">{TEXTO[e]}</span>
-                      <span className="hidden xl:inline">{CORTO[e]}</span>
+                      <span className="lg:hidden">{TEXTO[e]}</span>
+                      <span className="hidden lg:inline">{CORTO[e]}</span>
                     </>
                   ) : (
                     (TEXTO[e] ?? humanizar(e))
@@ -156,50 +176,21 @@ export function BarraCierre({
               ))}
             </ToggleGroup>
           </div>
-          <div className="flex flex-col gap-1.5 xl:order-4 xl:gap-0">
-            <span title={ayuda} className="block">
-              <button
-                type="button"
-                disabled={!estatus || sinDatos || !!bloqueo || descargando}
-                onClick={descargar}
-                aria-describedby="ayuda-descarga"
-                className="presionable inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md bg-acento px-5 text-sm font-medium text-sobre-acento shadow-boton hover:bg-acento-fuerte disabled:cursor-not-allowed disabled:bg-relleno disabled:text-texto-3 disabled:shadow-none sm:w-auto xl:h-9"
-              >
-                {descargando ? <IconoGiro /> : <IconoDescarga />}
-                {descargando ? "Generando documento…" : "Descargar Word"}
-              </button>
-            </span>
-            <p
-              id="ayuda-descarga"
-              aria-live="polite"
-              className={`flex max-w-xs items-start gap-1 text-xs tabular-nums ${
-                mensaje
-                  ? `${mensaje.error ? "text-error" : "text-exito"} xl:absolute xl:bottom-full xl:right-6 xl:mb-2 xl:max-w-sm xl:rounded-md xl:bg-elevada xl:px-3 xl:py-2 xl:shadow-elevada`
-                  : "text-texto-3 xl:sr-only"
-              }`}
-            >
-              {mensaje && (mensaje.error ? <IconoAlerta className="size-4 shrink-0" /> : <IconoCheck className="size-4 shrink-0" />)}
-              {mensaje?.texto ?? ayuda}
-            </p>
-          </div>
-          <div className="grid min-w-0 gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_14rem] xl:contents">
-            <label className="block min-w-0 whitespace-nowrap text-xs font-medium text-texto-2 xl:order-2 xl:leading-4">
-              Observaciones <span className="font-normal text-texto-3 xl:hidden 2xl:inline">(van en el documento)</span>
-              <span className="relative mt-1 block xl:h-9">
+          <div className="grid min-w-0 gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_14rem] lg:contents">
+            <label className="block min-w-0 whitespace-nowrap text-xs font-medium text-texto-2 lg:leading-4">
+              Observaciones <span className="font-normal text-texto-3 lg:hidden 2xl:inline">(van en el documento)</span>
+              <span className="relative mt-1 block lg:h-9">
                 <textarea
                   ref={area}
                   value={observaciones}
-                  onChange={(e) => {
-                    setObservaciones(e.target.value);
-                    ajustar();
-                  }}
+                  onChange={(e) => setObservaciones(e.target.value)}
                   rows={1}
-                  placeholder="Ej.: actualizar la identificación del apoderado"
-                  className={`${CAMPO} h-11 resize-none overflow-y-auto py-[0.6rem] leading-5 font-normal xl:absolute xl:bottom-0 xl:h-9 xl:py-[0.4rem] xl:transition-[height,box-shadow] xl:duration-150 xl:focus:z-10 xl:focus:h-28 xl:focus:shadow-tarjeta`}
+                  placeholder="Ej.: falta la INE"
+                  className={`${CAMPO} h-11 min-h-11 resize-none overflow-y-auto py-[0.6rem] leading-5 font-normal lg:absolute lg:bottom-0 lg:h-9 lg:min-h-0 lg:py-[0.4rem] lg:transition-[height,box-shadow] lg:duration-150 lg:focus:z-10 lg:focus:h-28 lg:focus:shadow-tarjeta`}
                 />
               </span>
             </label>
-            <label className="block min-w-0 text-xs font-medium text-texto-2 xl:order-3 xl:leading-4">
+            <label className="block min-w-0 text-xs font-medium text-texto-2 lg:leading-4">
               Abogado responsable
               <input
                 value={abogado}
@@ -207,9 +198,52 @@ export function BarraCierre({
                 autoComplete="name"
                 maxLength={120}
                 placeholder="Lic. María Ejemplo"
-                className={`${CAMPO} mt-1 h-11 font-normal xl:h-9`}
+                className={`${CAMPO} mt-1 h-11 font-normal lg:h-9`}
               />
             </label>
+          </div>
+          <div className="flex flex-col gap-1.5 lg:gap-1">
+            {/* A ≥1024 px el motivo va corto, a la altura de las otras etiquetas; el completo es el del párrafo. */}
+            <span aria-hidden className={`hidden text-xs leading-4 tabular-nums lg:block ${listo ? "text-exito" : "text-texto-3"}`}>
+              {listo ? "Descargado" : corta}
+            </span>
+            <button
+              ref={boton}
+              type="button"
+              disabled={!estatus || sinDatos || !!bloqueo || descargando}
+              onClick={descargar}
+              title={ayuda}
+              aria-describedby="ayuda-descarga"
+              className="presionable order-first inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md bg-acento px-5 text-sm font-medium text-sobre-acento shadow-boton hover:bg-acento-fuerte disabled:cursor-not-allowed disabled:bg-relleno disabled:text-texto-3 disabled:shadow-none sm:w-auto sm:self-start lg:order-none lg:h-9"
+            >
+              {descargando ? <IconoGiro /> : <IconoDescarga />}
+              {descargando ? "Generando documento…" : "Descargar Word"}
+            </button>
+            <div
+              className={`flex max-w-xs items-start gap-1 text-xs tabular-nums ${
+                mensaje?.error
+                  ? "text-error lg:absolute lg:bottom-full lg:right-6 lg:mb-2 lg:max-w-sm lg:rounded-md lg:bg-elevada lg:py-1 lg:pl-3 lg:pr-1 lg:shadow-elevada"
+                  : `lg:sr-only ${mensaje ? "text-exito" : "text-texto-3"}`
+              }`}
+            >
+              {mensaje && (mensaje.error ? <IconoAlerta className="size-4 shrink-0 lg:mt-1" /> : <IconoCheck className="size-4 shrink-0" />)}
+              <p id="ayuda-descarga" aria-live="polite" className={mensaje?.error ? "lg:py-1" : ""}>
+                {mensaje?.texto ?? ayuda}
+              </p>
+              {mensaje?.error && (
+                <button
+                  type="button"
+                  aria-label="Cerrar el aviso"
+                  onClick={() => {
+                    setMensaje(null);
+                    boton.current?.focus();
+                  }}
+                  className="hidden size-6 shrink-0 place-items-center rounded-sm text-texto-2 hover:bg-relleno hover:text-texto lg:grid"
+                >
+                  <IconoX className="size-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </section>
