@@ -72,7 +72,7 @@ export class Constructor {
             : `Valor del expediente: ${d.valor}`;
       return [...lineas(corr.trim()), this.nota(`Corregido por el abogado revisor. ${orig}.`)];
     }
-    if (d.valor === null) return [new TextRun({ text: NO_ENCONTRADO, italics: true, color: "9A3412", font: FUENTE })];
+    if (!d.valor?.trim()) return [new TextRun({ text: NO_ENCONTRADO, italics: true, color: "9A3412", font: FUENTE })];
     if (this.confirmados.has(ruta) && confirmable(d)) {
       return [new TextRun({ text: d.valor, font: FUENTE }), this.nota(this.notaConfirmado(d))];
     }
