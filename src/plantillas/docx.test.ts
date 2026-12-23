@@ -142,7 +142,7 @@ test("las alertas del Word siguen las correcciones de facultades y revocación",
   });
   assert.match(dominio.todo, /Iván Eduardo Salgado Preciado no cuenta con facultades para títulos de crédito\./);
   assert.doesNotMatch(dominio.todo, /actos de dominio/);
-  assert.match(dominio.todo, /Las alertas toman en cuenta las correcciones y confirmaciones/);
+  assert.match(dominio.todo, /Las alertas toman en cuenta las correcciones del abogado/);
 
   const revocado = await word(DICTAMEN, "empresa-con-problemas", { correcciones: { "apoderados[0].revocado": "Sí" } });
   const i = revocado.parrafos.findIndex((p) => /Iván Eduardo Salgado Preciado aparece revocado/.test(p));
@@ -184,7 +184,7 @@ test("las alertas de la ficha de domicilio siguen las correcciones", async () =>
     correcciones: { "domicilio.codigoPostal": "31136" },
   });
   assert.doesNotMatch(todo, /no coincide con el declarado \(31136\)/);
-  assert.match(todo, /Las alertas toman en cuenta las correcciones y confirmaciones/);
+  assert.match(todo, /Las alertas toman en cuenta las correcciones del abogado/);
   const otro = await word(DOMICILIO, "domicilio-correcto", { correcciones: { titular: "Otra Persona" } });
   assert.match(otro.todo, /El titular según la corrección del revisor \("Otra Persona"\) no coincide con el declarado .*\(Corregido por el abogado revisor\)/);
 });
@@ -298,4 +298,35 @@ test("sin consultas externas, la nota de las alertas no las menciona", async () 
   });
   assert.match(todo, /Las alertas toman en cuenta/);
   assert.doesNotMatch(todo, /consultas externas se hicieron/);
+});
+
+test("la fuente de una alerta solo habla de confirmar cuando se confirmó lo que dice", async () => {
+  const despues = async (revision: Partial<Revision>, mensaje: string) => {
+    const { parrafos } = await word(DICTAMEN, "empresa-con-problemas", revision);
+    return parrafos[parrafos.findIndex((p) => p.includes(mensaje)) + 1];
+  };
+  const facultades = "no cuenta con facultades";
+  assert.equal(await despues({ confirmados: ["apoderados[0].nombre"] }, facultades), await despues({}, facultades));
+  assert.match(await despues({}, facultades), /^poder-especial\.pdf p\. \d+$/);
+
+  const { parrafos } = await word(
+    DICTAMEN,
+    "empresa-limpia",
+    { confirmados: ["datosGenerales.rfc"] },
+    marcar("rfc", { valor: "XXX190315AB1", verificacion: "cita_no_coincide" }),
+  );
+  const i = parrafos.findIndex((p) => p.startsWith("El RFC capturado"));
+  assert.match(parrafos[i], /el extraído del expediente \(XXX190315AB1\)/);
+  assert.match(parrafos[i + 1], /^acta-constitutiva\.pdf p\. \d+ \(confirmado por el abogado revisor\)$/);
+});
+
+test("la nota de las alertas nombra solo lo que hizo el revisor", async () => {
+  const nota = async (revision: Partial<Revision>) =>
+    (await word(DICTAMEN, "empresa-con-problemas", revision)).parrafos.find((p) => p.startsWith("Las alertas toman"));
+  const correcciones = { "datosGenerales.duracion": "50 años" };
+  const confirmados = ["apoderados[0].nombre"];
+  assert.match((await nota({ correcciones }))!, /las correcciones del abogado/);
+  assert.match((await nota({ confirmados }))!, /las confirmaciones del abogado/);
+  assert.match((await nota({ correcciones, confirmados }))!, /las correcciones y confirmaciones del abogado/);
+  assert.equal(await nota({ confirmados: ["datosGenerales.duracion", "no.existe"] }), undefined);
 });

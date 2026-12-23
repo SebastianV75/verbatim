@@ -5,7 +5,7 @@ import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { useAuth } from "@clerk/nextjs";
 import { useEffect, useRef, useState } from "react";
 import { SIN_DESPACHO, SIN_SESION, SOLO_SOCIO } from "@/lib/mensajes";
-import { Estatus } from "@/motor/tipos";
+import { Estatus, type Revision } from "@/motor/tipos";
 import { humanizar } from "../etiquetas";
 import { IconoAlerta, IconoCheck, IconoDescarga, IconoGiro, IconoX } from "../iconos";
 import type { Cierre, Trabajo } from "../revision-guardada";
@@ -91,7 +91,7 @@ export function BarraCierre({
     setDescargando(true);
     setMensaje(null);
     try {
-      const revision = { estatus, observaciones, correcciones, confirmados, abogado: abogado.trim() || undefined };
+      const revision: Revision = { estatus, observaciones, correcciones, confirmados, abogado: abogado.trim() || undefined };
       const res = await fetch(demo ? "/api/dictamen?demo=1" : "/api/dictamen", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -141,7 +141,9 @@ export function BarraCierre({
       ? (BLOQUEO_CORTO[bloqueo] ?? bloqueo)
       : !estatus
         ? "Elige el estatus"
-        : (cambios[0] ?? "Sin correcciones");
+        : cambios.length > 1
+          ? `${Object.keys(correcciones).length + confirmados.length} cambios`
+          : (cambios[0] ?? "Sin correcciones");
   const listo = !!mensaje && !mensaje.error;
 
   return (

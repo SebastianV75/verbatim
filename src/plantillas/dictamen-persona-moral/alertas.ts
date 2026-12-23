@@ -86,7 +86,7 @@ export function generarAlertas(
         nivel: "alta",
         tipo: "inconsistencia",
         mensaje: `La razón social capturada ("${razonSocialCapturada}") no coincide con la ${origen(datoVigente, "extraída del expediente", "corregida por el revisor")} ("${vigente ?? g.denominacion.valor}").`,
-        fuente: fuenteDato(datoVigente.revisado ? datoVigente : g.denominacion),
+        fuente: fuenteDato(datoVigente),
       });
     }
   }

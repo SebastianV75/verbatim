@@ -18,7 +18,7 @@ import {
   type ParagraphChild,
 } from "docx";
 import type { DatoVerificado, Revision, Sello } from "./tipos";
-import { confirmable } from "./verificacion";
+import { aplicarRevision, confirmable, esDato, sinRespaldo } from "./verificacion";
 
 export type { ParagraphChild };
 export { AlignmentType, Paragraph, Table };
@@ -61,7 +61,7 @@ export class Constructor {
   }
 
   /** Dato extraído como runs de texto con nota al pie de la fuente. */
-  dato(ruta: string, d: DatoVerificado, opciones: { valorSinCita?: boolean } = {}): ParagraphChild[] {
+  dato(ruta: string, d: DatoVerificado): ParagraphChild[] {
     const corr = this.correcciones[ruta];
     if (corr !== undefined && corr.trim() !== "") {
       const orig =
@@ -76,7 +76,8 @@ export class Constructor {
     if (this.confirmados.has(ruta) && confirmable(d)) {
       return [new TextRun({ text: d.valor, font: FUENTE }), this.nota(this.notaConfirmado(d))];
     }
-    if (d.verificacion === "cita_no_coincide") {
+    const falta = sinRespaldo(ruta, d);
+    if (falta === "no_coincide") {
       return [
         new TextRun({ text: NO_ENCONTRADO, italics: true, color: "9A3412", font: FUENTE }),
         this.nota(
@@ -84,13 +85,13 @@ export class Constructor {
         ),
       ];
     }
-    if (d.verificacion === "no_encontrado" || !d.documento || !d.cita) {
-      if (opciones.valorSinCita) return [new TextRun({ text: d.valor, font: FUENTE })];
+    if (falta === "sin_cita") {
       return [
         new TextRun({ text: NO_ENCONTRADO, italics: true, color: "9A3412", font: FUENTE }),
         this.nota("Se extrajo un valor, pero sin una cita del expediente que lo respalde."),
       ];
     }
+    if (d.verificacion === "no_encontrado" || !d.documento || !d.cita) return [new TextRun({ text: d.valor, font: FUENTE })];
     const runs: ParagraphChild[] = [new TextRun({ text: d.valor, font: FUENTE })];
     if (d.verificacion === "verificacion_visual") {
       runs.push(new TextRun({ text: " (verificar contra documento escaneado)", italics: true, color: "B45309", size: 18, font: FUENTE }));
@@ -124,20 +125,29 @@ export const lineas = (texto: string) =>
   texto.split(/\r\n?|\n/).map((text, i) => new TextRun({ text, font: FUENTE, break: i ? 1 : 0 }));
 
 /** Debajo de las alertas de un documento con cambios del revisor: qué parte de ellas es anterior a la revisión. */
-export const notaDeAlertas = ({ correcciones, confirmados }: Revision, hayConsultas: boolean): Paragraph[] =>
-  confirmados.length || Object.values(correcciones).some((c) => c.trim())
+export function notaDeAlertas(extraccion: unknown, revision: Revision, hayConsultas: boolean): Paragraph[] {
+  // Solo se nombra lo que de verdad cambió algún dato.
+  const hechos = new Set<DatoVerificado["revisado"]>();
+  const recorrer = (v: unknown) => {
+    if (esDato(v)) hechos.add((v as DatoVerificado).revisado);
+    else if (v && typeof v === "object") Object.values(v).forEach(recorrer);
+  };
+  recorrer(aplicarRevision(extraccion, revision));
+  const que = [hechos.has("corregido") && "correcciones", hechos.has("confirmado") && "confirmaciones"].filter(Boolean);
+  return que.length
     ? [
         new Paragraph({
           spacing: { before: 80, after: 80 },
           children: [
             t(
-              `Las alertas toman en cuenta las correcciones y confirmaciones del abogado revisor.${hayConsultas ? " Las consultas externas se hicieron antes de la revisión, con los datos originales." : ""}`,
+              `Las alertas toman en cuenta las ${que.join(" y ")} del abogado revisor.${hayConsultas ? " Las consultas externas se hicieron antes de la revisión, con los datos originales." : ""}`,
               { italics: true, size: 18 },
             ),
           ],
         }),
       ]
     : [];
+}
 
 export const h1 = (text: string) =>
   new Paragraph({
