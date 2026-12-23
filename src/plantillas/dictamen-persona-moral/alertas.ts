@@ -1,5 +1,6 @@
 import type { Alerta, ContextoAlertas, DatoVerificado } from "@/motor/tipos";
-import { alertasDeRespaldo, fuenteDato, normalizarTexto } from "@/motor/verificacion";
+import { normalizarTexto } from "@/motor/citas";
+import { alertasDeRespaldo, fuenteDato } from "@/motor/verificacion";
 import type { ExtraccionVerificada, FuentesExternas } from "./esquema";
 
 const n = (s: string | null | undefined) => normalizarTexto(s ?? "");

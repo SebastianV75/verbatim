@@ -5,10 +5,11 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { normalizarTexto } from "../src/motor/citas";
 import { textosDeArchivos } from "../src/motor/documentos";
 import { configuracionModelo, extraer } from "../src/motor/extraccion";
 import type { Archivo, Dato, DatoVerificado } from "../src/motor/tipos";
-import { normalizarTexto, verificarCitas } from "../src/motor/verificacion";
+import { verificarCitas } from "../src/motor/verificacion";
 import { dictamenPersonaMoral as plantilla } from "../src/plantillas/dictamen-persona-moral";
 
 /** Campos de redacción libre: no se comparan al pie de la letra. */

@@ -40,7 +40,13 @@ export class Constructor {
     private fechaConsulta: string,
   ) {}
 
-  private nota(texto: string): FootnoteReferenceRun {
+  /** Valor vigente de un dato que se repite fuera de su campo (p. ej. en el título), sin nota. */
+  vigente(ruta: string, valor: string): string {
+    return this.correcciones[ruta]?.trim() || valor;
+  }
+
+  /** Nota al pie. */
+  nota(texto: string): FootnoteReferenceRun {
     this.n += 1;
     this.footnotes[this.n] = {
       children: [new Paragraph({ children: [new TextRun({ text: texto, size: 16, font: FUENTE })] })],
@@ -53,11 +59,12 @@ export class Constructor {
     const corr = this.correcciones[ruta];
     if (corr !== undefined && corr.trim() !== "") {
       const orig =
-        d.valor !== null && d.verificacion !== "cita_no_coincide" ? d.valor : NO_ENCONTRADO;
-      return [
-        new TextRun({ text: corr, font: FUENTE }),
-        this.nota(`Corregido por el abogado revisor. Valor del expediente: ${orig}.`),
-      ];
+        d.valor === null || d.verificacion === "cita_no_coincide"
+          ? `Valor del expediente: ${NO_ENCONTRADO}`
+          : d.verificacion === "no_encontrado"
+            ? `Valor extraído, sin cita del expediente: ${d.valor}`
+            : `Valor del expediente: ${d.valor}`;
+      return [...lineas(corr.trim()), this.nota(`Corregido por el abogado revisor. ${orig}.`)];
     }
     if (d.valor === null) return [new TextRun({ text: NO_ENCONTRADO, italics: true, color: "9A3412", font: FUENTE })];
     if (d.verificacion === "cita_no_coincide") {
@@ -89,6 +96,10 @@ export const t = (
   text: string,
   o: { bold?: boolean; italics?: boolean; size?: number; color?: string } = {},
 ) => new TextRun({ text, font: FUENTE, ...o });
+
+/** Texto que escribió el revisor: un salto de línea suyo es un salto de línea en Word. */
+export const lineas = (texto: string) =>
+  texto.split(/\r\n?|\n/).map((text, i) => new TextRun({ text, font: FUENTE, break: i ? 1 : 0 }));
 
 export const h1 = (text: string) =>
   new Paragraph({

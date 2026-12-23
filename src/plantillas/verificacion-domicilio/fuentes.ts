@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { diaDe } from "@/lib/cuota";
 import { FuentesDomicilio, type Extraccion } from "./esquema";
 import { claveDomicilio } from "./normalizar";
 
@@ -19,7 +20,7 @@ export async function consultarFuentes(
     const fila = todas[claveDomicilio(calleNumero.valor, colonia.valor, codigoPostal.valor)];
     if (!fila) return null;
     const parsed = FuentesDomicilio.safeParse({
-      fechaConsulta: new Date().toISOString().slice(0, 10),
+      fechaConsulta: diaDe(new Date()),
       ...fila,
     });
     return parsed.success ? parsed.data : null;

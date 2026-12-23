@@ -267,7 +267,7 @@ function Dato({
           <v.Icono className="mt-0.5 size-4 shrink-0" />
           {v.texto}
         </span>
-        {noCoincide && !editado && <span className="mt-1 block text-xs text-error">El documento no contiene esta frase.</span>}
+        {noCoincide && !editado && <span className="mt-1 block text-xs text-error">No aparece en la página citada.</span>}
       </div>
 
       <div role="cell" className="flex flex-col gap-1.5">

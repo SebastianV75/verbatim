@@ -1,3 +1,4 @@
+import { diaDe } from "@/lib/cuota";
 import type { Alerta, ContextoAlertas, DatoVerificado } from "@/motor/tipos";
 import { alertasDeRespaldo, fuenteDato } from "@/motor/verificacion";
 import type { ExtraccionVerificada, FuentesDomicilio } from "./esquema";
@@ -23,7 +24,7 @@ export function generarAlertas(
   const out: Alerta[] = [];
   const dom = e.domicilio;
   // Fecha de consulta del resultado: la misma con la que se emitió (generadoEn).
-  const hoy = (generadoEn ?? "").slice(0, 10) || fuentes?.fechaConsulta || new Date().toISOString().slice(0, 10);
+  const hoy = diaDe(generadoEn ? new Date(generadoEn) : new Date());
 
   // 1. Faltantes
   const requeridos: [string, DatoVerificado, Alerta["nivel"]][] = [
