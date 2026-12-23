@@ -5,10 +5,12 @@ import {
   Table,
   cap,
   empaquetarDocx,
+  lineas,
   parrafo,
   t,
   tabla,
 } from "@/motor/docx";
+import { diaDe } from "@/lib/cuota";
 import type { DatoVerificado, Estatus, ResultadoConsulta, Revision, Sello } from "@/motor/tipos";
 import type { ExtraccionVerificada, FuentesDomicilio } from "./esquema";
 
@@ -32,7 +34,7 @@ export async function generarDocx(
   sello?: Sello,
 ): Promise<Buffer> {
   const e = resultado.extraccion;
-  const fechaConsulta = resultado.fuentes?.fechaConsulta ?? resultado.generadoEn.slice(0, 10);
+  const fechaConsulta = diaDe(new Date(resultado.generadoEn));
   const c = new Constructor(revision.correcciones ?? {}, fechaConsulta);
   const nombre = resultado.entradas.nombre ?? "";
   const abogado = revision.abogado?.trim() ?? "";
@@ -74,7 +76,7 @@ export async function generarDocx(
       t("Mapas (simulado): ", { bold: true }),
       t(
         maps
-          ? `${maps.existe ? "domicilio localizado" : "domicilio no localizado"}; tipo de lugar: ${maps.tipoLugar} — fecha de consulta ${fechaConsulta}`
+          ? `${maps.existe ? "domicilio localizado" : "domicilio no localizado"}; tipo de lugar: ${maps.tipoLugar} — fecha de consulta ${resultado.fuentes?.fechaConsulta}`
           : "sin registro para este domicilio.",
       ),
     ]),
@@ -97,7 +99,7 @@ export async function generarDocx(
     parrafo([t(ESTATUS[revision.estatus], { bold: true, color: "1F3A5F" })]),
     parrafo([
       t("Observaciones del revisor: ", { bold: true }),
-      t(revision.observaciones?.trim() || "Sin observaciones adicionales."),
+      ...lineas(revision.observaciones.trim() || "Sin observaciones adicionales."),
     ]),
     new Paragraph({
       spacing: { before: 360 },

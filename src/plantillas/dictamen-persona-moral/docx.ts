@@ -8,10 +8,12 @@ import {
   cap,
   empaquetarDocx,
   h1,
+  lineas,
   parrafo,
   t,
   tabla,
 } from "@/motor/docx";
+import { diaDe } from "@/lib/cuota";
 import type { DatoVerificado, Estatus, Revision, ResultadoConsulta, Sello } from "@/motor/tipos";
 import type { ExtraccionVerificada, FuentesExternas } from "./esquema";
 
@@ -28,10 +30,12 @@ export async function generarDocx(
   sello?: Sello,
 ): Promise<Buffer> {
   const e = resultado.extraccion;
-  const razonSocial = resultado.entradas.razonSocial ?? "";
-  const rfc = resultado.entradas.rfc ?? "";
-  const fechaConsulta = resultado.fuentes?.fechaConsulta ?? resultado.generadoEn.slice(0, 10);
-  const c = new Constructor(revision.correcciones ?? {}, fechaConsulta);
+  // La fecha del dictamen es la de su consulta; las fuentes externas llevan la suya (sección 7).
+  const fecha = diaDe(new Date(resultado.generadoEn));
+  const c = new Constructor(revision.correcciones ?? {}, fecha);
+  const razonSocial = c.vigente("datosGenerales.denominacion", resultado.entradas.razonSocial ?? "");
+  const rfcCapturado = resultado.entradas.rfc ?? "";
+  const rfc = c.vigente("datosGenerales.rfc", rfcCapturado);
   const g = e.datosGenerales;
   const abogado = revision.abogado?.trim() ?? "";
   const hijos: (Paragraph | Table)[] = [];
@@ -49,11 +53,19 @@ export async function generarDocx(
     }),
   );
 
+  // Sin RFC en el expediente ni corrección, queda el que capturó el usuario, y se dice.
+  const soloCapturado = rfc && rfc === rfcCapturado && g.rfc.valor === null;
+
   // 1
   hijos.push(h1("1. Datos generales"));
   hijos.push(
     campo("Denominación", c.dato("datosGenerales.denominacion", g.denominacion)),
-    campo("RFC", rfc ? [t(rfc)] : c.dato("datosGenerales.rfc", g.rfc)),
+    campo(
+      "RFC",
+      soloCapturado
+        ? [t(rfc), c.nota("RFC capturado al iniciar la consulta. No se encontró en el expediente.")]
+        : c.dato("datosGenerales.rfc", g.rfc),
+    ),
     campo("Folio mercantil", c.dato("datosGenerales.folioMercantil", g.folioMercantil)),
     campo("Domicilio social", c.dato("datosGenerales.domicilioSocial", g.domicilioSocial)),
     campo("Duración", c.dato("datosGenerales.duracion", g.duracion)),
@@ -103,10 +115,9 @@ export async function generarDocx(
   // 5
   hijos.push(h1("5. Apoderados y facultades"));
   if (e.apoderados.length) {
+    // Un "no" por ausencia no trae cita: se escribe tal cual, no como dato faltante.
     const sino = (ruta: string, d: DatoVerificado) =>
-      d.valor !== null && d.verificacion === "no_encontrado" && (!d.cita || !d.documento)
-        ? [t(cap(d.valor))]
-        : c.dato(ruta, d, { valorSinCita: true });
+      c.dato(ruta, { ...d, valor: d.valor && cap(d.valor) }, { valorSinCita: true });
     hijos.push(
       tabla(
         ["Apoderado", "Escritura / fecha", "Pleitos y cobranzas", "Administración", "Dominio", "Títulos de crédito", "Revocado"],
@@ -211,11 +222,11 @@ export async function generarDocx(
   hijos.push(
     parrafo([t("Estatus del dictamen: ", { bold: true }), t(ESTATUS[revision.estatus], { bold: true, color: "1F3A5F" })]),
     parrafo([t("Observaciones del abogado: ", { bold: true })]),
-    parrafo([t(revision.observaciones?.trim() || "Sin observaciones adicionales.")]),
+    parrafo(lineas(revision.observaciones.trim() || "Sin observaciones adicionales.")),
     new Paragraph({ spacing: { before: 600 }, children: [t("______________________________________")] }),
     parrafo([t(abogado ? `Revisó: ${abogado}` : "Revisó: ______________________________")]),
     parrafo([t("Cédula profesional: ______________________________")]),
-    parrafo([t(`Fecha: ${fechaConsulta}`)]),
+    parrafo([t(`Fecha: ${fecha}`)]),
     new Paragraph({
       spacing: { before: 240 },
       children: [t("Documento generado como borrador; requiere revisión y firma del abogado responsable.", { italics: true, size: 16, color: "777777" })],

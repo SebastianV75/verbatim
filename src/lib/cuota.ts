@@ -11,7 +11,7 @@ export function limiteDiario(valor: string | undefined): number {
   return /^\d+$/.test(texto) ? Number(texto) : LIMITE_POR_DEFECTO;
 }
 
-/** Fecha AAAA-MM-DD en la zona horaria de la cuota. */
+/** Fecha AAAA-MM-DD en México: la de la cuota y la de los documentos (en UTC, por la tarde ya es mañana). */
 export function diaDe(fecha: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: ZONA_HORARIA,
