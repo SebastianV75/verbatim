@@ -6,10 +6,18 @@ import { Marca } from "../marca";
 import type { ItemNav } from "./riel";
 
 /** Barra superior compacta (<1280 px): marca, menú de secciones y salida. */
-export function BarraSuperior({ secciones, activa }: { secciones: ItemNav[]; activa: string | null }) {
+export function BarraSuperior({
+  secciones,
+  activa,
+  onSalir,
+}: {
+  secciones: ItemNav[];
+  activa: string | null;
+  onSalir: (e: { preventDefault: () => void }) => void;
+}) {
   return (
     <header className="sticky top-0 z-30 flex items-center gap-2 bg-superficie px-4 py-2 shadow-tarjeta sm:px-8 xl:hidden">
-      <Link href="/" aria-label="Verbatim: abrir otro expediente" className="flex min-h-11 items-center rounded-sm">
+      <Link href="/" onNavigate={onSalir} aria-label="Verbatim: abrir otro expediente" className="flex min-h-11 items-center rounded-sm">
         <Marca grande />
       </Link>
       <div className="relative ml-auto min-w-0 max-w-[14rem] flex-1 sm:max-w-xs">
@@ -38,6 +46,7 @@ export function BarraSuperior({ secciones, activa }: { secciones: ItemNav[]; act
       </div>
       <Link
         href="/"
+        onNavigate={onSalir}
         aria-label="Abrir otro expediente"
         title="Abrir otro expediente"
         className="presionable inline-flex size-11 shrink-0 items-center justify-center gap-2 rounded-md bg-relleno text-texto-2 hover:bg-relleno-2 hover:text-texto lg:w-auto lg:px-3.5"

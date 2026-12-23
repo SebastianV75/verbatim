@@ -9,6 +9,8 @@ import { ZonaArchivos } from "@/components/inicio/zona-archivos";
 import { LIMITE_ENVIO_BYTES, LIMITE_ENVIO_TEXTO } from "@/components/limite";
 import { Marca } from "@/components/marca";
 import { Muestra } from "@/components/inicio/muestra";
+import { CLAVE_REVISION, hayTrabajoGuardado } from "@/components/revision-guardada";
+import { SalirExpediente } from "@/components/revision/salir-expediente";
 import { AvisoSesion, Sesion } from "@/components/sesion";
 import type { Demo, Entrada } from "@/motor/tipos";
 
@@ -46,6 +48,9 @@ export default function Inicio() {
   const [proceso, setProceso] = useState<{ demo: boolean } | null>(null);
   const [error, setError] = useState<{ origen: "formulario" | "demo"; texto: string } | null>(null);
   const [intentado, setIntentado] = useState(false);
+  // Envío en espera de que el revisor acepte perder el trabajo del expediente anterior.
+  const [enEspera, setEnEspera] = useState<{ demo?: Demo } | null>(null);
+  const envio = useRef<AbortController | null>(null);
   const refError = useRef<HTMLParagraphElement | null>(null);
   const refMesa = useRef<HTMLDivElement>(null);
   const refDemos = useRef<HTMLHeadingElement>(null);
@@ -82,7 +87,15 @@ export default function Inicio() {
   }, [plantillas]);
 
   // Next conserva esta página al navegar: sin esto, Atrás mostraría la pantalla de progreso.
-  useEffect(() => () => setProceso(null), []);
+  // El envío también se cancela: su resultado reemplazaría al expediente que se está revisando.
+  useEffect(
+    () => () => {
+      setProceso(null);
+      setEnEspera(null);
+      envio.current?.abort();
+    },
+    [],
+  );
 
   const plantilla = plantillas?.find((p) => p.id === idElegido) ?? plantillas?.[0];
 
@@ -94,7 +107,7 @@ export default function Inicio() {
   }
   const errorArchivos = intentado && archivos.length === 0 ? "Agrega al menos un PDF del expediente." : null;
 
-  async function enviar(demo?: Demo) {
+  async function enviar(demo?: Demo, aceptado = false) {
     if (!plantilla) return;
     setError(null);
     if (!demo) {
@@ -107,6 +120,12 @@ export default function Inicio() {
       if (archivos.length === 0) return;
       if (archivos.reduce((n, f) => n + f.size, 0) > LIMITE_ENVIO_BYTES) return;
     }
+    if (!aceptado && hayTrabajoGuardado(sessionStorage)) {
+      setEnEspera({ demo });
+      return;
+    }
+    const control = new AbortController();
+    envio.current = control;
     setProceso({ demo: !!demo });
     window.scrollTo({ top: 0 });
     try {
@@ -115,13 +134,15 @@ export default function Inicio() {
       if (demo) {
         fd.set("demo", demo.slug);
         for (const [k, v] of Object.entries(demo.entradas)) fd.set(k, v);
-        guardarArchivos([]);
       } else {
         for (const e of plantilla.entradas) fd.set(e.id, (valores[e.id] ?? "").trim());
         for (const f of archivos) fd.append("files", f);
-        guardarArchivos(archivos);
       }
-      const res = await fetch(demo ? "/api/consulta?demo=1" : "/api/consulta", { method: "POST", body: fd }).catch(() => {
+      const res = await fetch(demo ? "/api/consulta?demo=1" : "/api/consulta", {
+        method: "POST",
+        body: fd,
+        signal: control.signal,
+      }).catch(() => {
         throw new Error("No hay conexión con el servidor. Revisa tu red y vuelve a intentarlo.");
       });
       if (res.status === 413) {
@@ -134,9 +155,13 @@ export default function Inicio() {
           json?.error ?? `No se pudo procesar el expediente (código ${res.status}). Vuelve a intentarlo o abre un expediente de demostración.`,
         );
       }
+      if (control.signal.aborted) return;
+      guardarArchivos(demo ? [] : archivos);
       sessionStorage.setItem("resultado", JSON.stringify(json));
+      sessionStorage.removeItem(CLAVE_REVISION);
       router.push("/consulta");
     } catch (e) {
+      if (control.signal.aborted) return;
       setProceso(null);
       setError({
         origen: demo ? "demo" : "formulario",
@@ -147,6 +172,12 @@ export default function Inicio() {
 
   return (
     <div className="flex flex-1 flex-col">
+      <SalirExpediente
+        abierto={!!enEspera}
+        onAbierto={(abierto) => !abierto && setEnEspera(null)}
+        onSeguir={() => router.push("/consulta")}
+        onSalir={() => enviar(enEspera?.demo, true)}
+      />
       <header>
         <div className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-4 px-4 py-4 sm:px-8">
           <Marca grande />
