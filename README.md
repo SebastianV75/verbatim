@@ -85,7 +85,7 @@ Más detalle en [docs/arquitectura.md](docs/arquitectura.md); salidas reales en 
 
 ## Correrlo en local
 
-Requiere Node.js 20 o superior.
+Requiere Node.js 22 o superior (en Node 20 no se puede leer el texto de los PDF).
 
 ```bash
 git clone https://github.com/SebastianV75/verbatim.git
@@ -117,10 +117,11 @@ Otros comandos (todos existen en `package.json`, salvo el último, que se ejecut
 ```bash
 pnpm build                                     # compilación de producción
 pnpm lint
+pnpm test                                      # verificación de citas, también sobre los PDF de la demo
 npx tsx scripts/probar-extraccion.ts [slug...]    # extracción real contra los demos del dictamen (requiere clave de modelo)
 ```
 
-No hay pruebas automáticas en el repositorio. Para comprobar la verificación de citas sin ninguna clave, ver [docs/evaluacion.md](docs/evaluacion.md#cómo-comprobar-la-verificación-de-citas).
+`pnpm test` no necesita claves ni red. Para comprobar la verificación de citas a mano, ver [docs/evaluacion.md](docs/evaluacion.md#cómo-comprobar-la-verificación-de-citas).
 
 ### Medición con extracción real
 
@@ -190,7 +191,7 @@ Todos los datos, personas, empresas, RFC, notarías y documentos de los expedien
 
 ## Contribuir
 
-Los aportes son bienvenidos: abre un issue para proponer una plantilla o un cambio, o un pull request desde una rama nueva. Antes de enviarlo, corre `pnpm lint` y `pnpm build`.
+Los aportes son bienvenidos: abre un issue para proponer una plantilla o un cambio, o un pull request desde una rama nueva. Antes de enviarlo, corre `pnpm lint`, `pnpm test` y `pnpm build`.
 
 ## Licencia
 

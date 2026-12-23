@@ -90,12 +90,12 @@ Una alerta es `{ nivel: "alta" | "media" | "baja", tipo: "faltante" | "inconsist
 
 | Estado | Cuándo |
 |---|---|
-| `verificado` | La cita (normalizada) aparece en el texto de esa página de ese documento. |
-| `verificacion_visual` | La página tiene menos de 20 caracteres de texto (documento escaneado): no se puede comprobar con texto; se marca para revisar contra la imagen. |
-| `no_encontrado` | El valor es `null`, o hay valor pero falta documento, página o cita (nada lo respalda). |
-| `cita_no_coincide` | Hay página con texto, pero la cita no aparece en ella. |
+| `verificado` | La cita (normalizada) aparece completa en el texto de esa página de ese documento, sin cortar palabras ni montos. |
+| `verificacion_visual` | La página tiene menos de 20 caracteres de texto (documento escaneado), o el archivo no se pudo leer: no se puede comprobar con texto; se marca para revisar contra la imagen. |
+| `no_encontrado` | El valor es `null`, o hay valor pero falta documento, página o cita, o la cita está en blanco (nada lo respalda). |
+| `cita_no_coincide` | La cita no aparece en la página, o el documento o la página citados no existen. |
 
-Normalización (`normalizarTexto`): minúsculas, sin acentos, comillas y guiones unificados, espacios colapsados. Se aplica al texto de la página y a la cita antes de comparar. El documento se resuelve por nombre exacto o, si no, por nombre de archivo sin carpeta y sin distinguir mayúsculas.
+Normalización (`normalizarTexto`): minúsculas, sin acentos, comillas y guiones unificados, espacios colapsados. Se aplica al texto de la página y a la cita antes de comparar. El documento se resuelve por nombre exacto o, si no, por nombre de archivo sin carpeta y sin distinguir mayúsculas, siempre que solo haya uno. La comparación (`ubicarCita`, en `src/motor/citas.ts`) es la misma que usa el visor para resaltar.
 
 `alertasDeRespaldo()` convierte los estados en alertas genéricas que cualquier plantilla puede reutilizar: `cita_no_coincide` → alerta media; datos `verificacion_visual` → una alerta baja por documento con el conteo.
 

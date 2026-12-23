@@ -1,0 +1,3 @@
+allowBuilds:
+  # tsx (pruebas) funciona sin el postinstall de esbuild.
+  esbuild: false

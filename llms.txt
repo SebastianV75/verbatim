@@ -2,7 +2,7 @@
 
 > Verbatim convierte un expediente de PDFs en un formato Word lleno y listo para firmar. Cada dato lleva documento, página y cita textual, y el código (no el modelo) verifica que la cita exista en esa página del PDF. Plantillas incluidas: Dictamen Legal de Persona Moral y Ficha de verificación de domicilio. Para abogados y analistas de cumplimiento en México. Track "SI for Paperwork" (Equity Link). Demo en vivo sin cuenta: https://verbatim-app-ten.vercel.app. Los datos y las fuentes externas de la demo son ficticios y simulados.
 
-Documentación en español. Stack: Next.js 16, React 19, TypeScript, Tailwind 4, unpdf, docx, Zod, Clerk. No hay pruebas automáticas; la verificación de citas se comprueba con el comando de la guía de evaluación.
+Documentación en español. Stack: Next.js 16, React 19, TypeScript, Tailwind 4, unpdf, docx, Zod, Clerk. `pnpm test` comprueba la verificación de citas, también sobre los PDF de la demo.
 
 ## Empezar aquí
 
@@ -13,7 +13,7 @@ Documentación en español. Stack: Next.js 16, React 19, TypeScript, Tailwind 4,
 
 ## Código clave
 
-- [src/motor/verificacion.ts](src/motor/verificacion.ts): verificación de citas por código (`verificarCitas`, `verificarDato`, `normalizarTexto`).
+- [src/motor/verificacion.ts](src/motor/verificacion.ts): verificación de citas por código (`verificarCitas`, `verificarDato`); la comparación está en [src/motor/citas.ts](src/motor/citas.ts) (`ubicarCita`, `normalizarTexto`).
 - [src/motor/proceso.ts](src/motor/proceso.ts): orquestación de una consulta (extracción, verificación, fuentes, alertas).
 - [src/motor/tipos.ts](src/motor/tipos.ts): `Dato`, estados de verificación y contrato `Plantilla`.
 - [src/motor/documentos.ts](src/motor/documentos.ts): texto por página de cada PDF.

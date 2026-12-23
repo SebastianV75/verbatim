@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { paginaSinTexto, ubicarCita } from "@/motor/citas";
 import { IconoAjustarPagina, IconoMas, IconoMenos, IconoMira } from "../iconos";
 import { getDocumentProxy, getResolvedPDFJS } from "unpdf";
 
@@ -25,7 +26,8 @@ type Info = {
   letra: number;
   sinTexto: boolean;
   noEncontrada: boolean;
-  fallo: boolean;
+  /** Aviso cuando la página no se puede mostrar. */
+  fallo: string | null;
 };
 type Pendiente = { tipo: "cita" } | { tipo: "centro"; fx: number; fy: number };
 
@@ -54,31 +56,39 @@ function cargarDocumento(url: string): Promise<Documento> {
   return p;
 }
 
+const NO_ABRE = "No se pudo abrir el documento";
+const sinPagina = (clave: string, fallo: string): Info => ({
+  clave,
+  pag: null,
+  w: 0,
+  h: 0,
+  marcas: [],
+  letra: 0,
+  sinTexto: false,
+  noEncontrada: false,
+  fallo,
+});
+
 const esTexto = (i: Item): i is ItemTexto => "str" in i;
 const esEspacio = (c: string) => /\s/.test(c);
 
-/**
- * Localiza `cita` en los items de texto. Se compara sin espacios (pdf.js parte
- * y une el texto de forma distinta al original) y se vuelve a mapear cada
- * carácter a su item y a su posición dentro de él.
- */
+/** Texto de la página, armado igual que en el servidor (`extractText` de unpdf). */
+const textoDe = (items: ItemTexto[]) => items.map((it) => it.str + (it.hasEOL ? "\n" : "")).join("");
+
+/** Localiza `cita` y devuelve cada carácter visible con su item y su posición dentro de él. */
 function localizar(items: ItemTexto[], cita: string) {
-  let plano = "";
+  const tramo = ubicarCita(textoDe(items), cita);
+  if (!tramo) return null;
   const origen: { item: number; pos: number }[] = [];
-  items.forEach((it, n) => {
-    const s = it.str.normalize("NFC");
-    for (let k = 0; k < s.length; k++) {
-      if (esEspacio(s[k])) continue;
-      plano += s[k];
-      origen.push({ item: n, pos: k });
+  let base = 0;
+  items.forEach((it, item) => {
+    const hasta = Math.min(it.str.length, tramo.fin - base);
+    for (let pos = Math.max(0, tramo.ini - base); pos < hasta; pos++) {
+      if (!esEspacio(it.str[pos])) origen.push({ item, pos });
     }
+    base += it.str.length + (it.hasEOL ? 1 : 0);
   });
-  const buscada = Array.from(cita.normalize("NFC")).filter((c) => !esEspacio(c)).join("");
-  if (!buscada) return null;
-  let ini = plano.indexOf(buscada);
-  if (ini < 0) ini = plano.toLowerCase().indexOf(buscada.toLowerCase());
-  if (ini < 0) return null;
-  return origen.slice(ini, ini + buscada.length);
+  return origen;
 }
 
 let ctxMedida: CanvasRenderingContext2D | null | undefined;
@@ -184,14 +194,20 @@ export function VisorPagina({
     (async () => {
       try {
         const [doc, pdfjs] = await Promise.all([cargarDocumento(url), getResolvedPDFJS()]);
-        const pag = await doc.getPage(Math.min(Math.max(pagina, 1), doc.numPages));
+        if (!Number.isInteger(pagina) || pagina < 1 || pagina > doc.numPages) {
+          const total = `${doc.numPages} ${doc.numPages === 1 ? "página" : "páginas"}`;
+          if (vivo) setInfo(sinPagina(clave, `El documento tiene ${total}; la página ${pagina} no existe`));
+          return;
+        }
+        const pag = await doc.getPage(pagina);
         const contenido = await pag.getTextContent();
         if (!vivo) return;
         const base = pag.getViewport({ scale: 1 });
-        const items = contenido.items.filter(esTexto).filter((i) => i.str.trim());
+        const items = contenido.items.filter(esTexto);
+        const sinTexto = paginaSinTexto(textoDe(items));
         let marcas: Rect[] = [];
         let falta = false;
-        if (cita && items.length) {
+        if (cita && !sinTexto) {
           const tramo = localizar(items, cita);
           if (tramo) marcas = rectangulos(items, tramo, base, pdfjs.Util, contenido.styles);
           else falta = true;
@@ -204,12 +220,12 @@ export function VisorPagina({
           h: base.height,
           marcas,
           letra: primera ? primera.height / 1.15 : 0,
-          sinTexto: items.length === 0,
+          sinTexto,
           noEncontrada: falta,
-          fallo: false,
+          fallo: null,
         });
       } catch {
-        if (vivo) setInfo({ clave, pag: null, w: 0, h: 0, marcas: [], letra: 0, sinTexto: false, noEncontrada: false, fallo: true });
+        if (vivo) setInfo(sinPagina(clave, NO_ABRE));
       }
     })();
     return () => {
@@ -350,7 +366,7 @@ export function VisorPagina({
       )}
       <div role="status" className="px-3 py-2 text-[13px] text-texto-2 empty:hidden">
         {estado === "cargando" && "Cargando documento…"}
-        {estado === "error" && "No se pudo abrir el documento"}
+        {estado === "error" && (vig?.fallo ?? NO_ABRE)}
         {estado === "listo" && vig?.sinTexto && "Página escaneada: coteja la cita visualmente"}
         {estado === "listo" && !vig?.sinTexto && vig?.noEncontrada && "La cita no aparece en esta página"}
       </div>
