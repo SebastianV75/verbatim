@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { DatoVerificado } from "@/motor/tipos";
-import { confirmable } from "@/motor/verificacion";
+import { confirmable, sinRespaldo } from "@/motor/verificacion";
 import { urlDocumento } from "../archivos";
 import { banderaDe } from "../banderas";
 import type { Seccion } from "../extraccion";
@@ -170,7 +170,8 @@ function Dato({
   const estado = estadoDe(dato);
   const confirmado = aceptado && !editado && confirmable(dato);
   // Sin corregir ni confirmar, este valor no llega al documento: se muestra tachado.
-  const descartado = estado === "no_coincide" && !editado && !confirmado;
+  const falta = sinRespaldo(fila.id, dato);
+  const descartado = falta !== null && !editado && !confirmado;
   const v = ESTADOS[estado];
   const mostrado = editado ? correccion : (dato.valor ?? "");
   const nombre = fila.contexto ? `${fila.etiqueta}, ${fila.contexto}` : fila.etiqueta;
@@ -198,7 +199,7 @@ function Dato({
           <Editor
             nombre={nombre}
             inicial={mostrado}
-            confirma={confirmable(dato)}
+            confirma={confirmable(dato) ? dato.valor : null}
             onTerminar={(valor, foco) => {
               volver.current = foco;
               onEditar(null);
@@ -215,7 +216,7 @@ function Dato({
               }
             }}
             onClick={() => onEditar(fila.id)}
-            aria-label={`Corregir ${nombre}: ${mostrado ? fechasLegibles(mostrado) : "Sin dato en el expediente"}${estado === "no_coincide" && !editado ? " (cita no coincide)" : ""}${confirmado ? " (confirmado)" : ""}`}
+            aria-label={`Corregir ${nombre}: ${mostrado ? fechasLegibles(mostrado) : "Sin dato en el expediente"}${estado === "no_coincide" && !editado ? " (cita no coincide)" : ""}${descartado ? " (no llega al documento)" : ""}${confirmado ? " (confirmado)" : ""}`}
             className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-start gap-2 rounded-md px-2 py-1 text-left transition-colors duration-150 hover:bg-relleno @2xl:min-h-8"
           >
             <span className="min-w-0 flex-1 break-words">
@@ -252,7 +253,7 @@ function Dato({
 
         {dato.cita ? (
           <Cita texto={dato.cita} estado={estado} nombre={nombre} />
-        ) : estado === "no_encontrado" ? (
+        ) : estado === "no_encontrado" && !dato.valor ? (
           <p className="mt-1 text-[13.5px] text-texto-3">Ningún documento menciona este dato. Captúralo o déjalo vacío.</p>
         ) : null}
 
@@ -278,6 +279,9 @@ function Dato({
           {v.texto}
         </span>
         {estado === "no_coincide" && !editado && <span className="mt-1 block text-xs text-error">No aparece en la página citada.</span>}
+        {falta === "sin_cita" && descartado && (
+          <span className="mt-1 block text-xs text-texto-2">Confírmalo o corrígelo para que llegue al documento.</span>
+        )}
       </div>
 
       <div role="cell" className="flex flex-col gap-1.5">
@@ -319,8 +323,8 @@ function Editor({
 }: {
   nombre: string;
   inicial: string;
-  /** El valor extraído no está verificado: Enter sin cambiarlo lo confirma. */
-  confirma: boolean;
+  /** Valor extraído sin verificar: Enter con ese mismo valor lo confirma. */
+  confirma: string | null;
   /** `valor` es null si se descartó; `foco` indica que se cerró con el teclado: hay que devolver el foco al valor. */
   onTerminar: (valor: string | null, foco: boolean) => void;
 }) {
@@ -359,8 +363,8 @@ function Editor({
         className="w-full rounded-md border border-texto bg-superficie px-2.5 py-1.5 text-[15px] shadow-campo focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-enlace"
       />
       <p className="mt-1 text-xs text-texto-3">
-        {confirma && borrador.trim() === inicial.trim()
-          ? "Enter sin cambios confirma el valor · Esc lo deja como está"
+        {confirma !== null && borrador.trim() === confirma.trim()
+          ? "Enter confirma el valor extraído · Esc lo deja como está"
           : "Enter guarda la corrección · Esc la descarta"}
       </p>
     </>
