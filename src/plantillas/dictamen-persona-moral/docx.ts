@@ -33,7 +33,7 @@ export async function generarDocx(
   const e = resultado.extraccion;
   // La fecha del dictamen es la de su consulta; las fuentes externas llevan la suya (sección 7).
   const fecha = diaDe(new Date(resultado.generadoEn));
-  const c = new Constructor(revision.correcciones ?? {}, fecha);
+  const c = new Constructor(revision, fecha);
   const razonSocial = c.vigente("datosGenerales.denominacion", resultado.entradas.razonSocial ?? "");
   const rfc = c.vigente("datosGenerales.rfc", resultado.entradas.rfc ?? "");
   const g = e.datosGenerales;
@@ -216,7 +216,7 @@ export async function generarDocx(
       ),
     );
   } else hijos.push(parrafo([t("No se generaron alertas.")]));
-  hijos.push(...notaDeAlertas(revision.correcciones));
+  hijos.push(...notaDeAlertas(revision));
 
   // 9
   hijos.push(h1("9. Conclusión"));

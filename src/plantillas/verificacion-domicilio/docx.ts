@@ -36,7 +36,7 @@ export async function generarDocx(
 ): Promise<Buffer> {
   const e = resultado.extraccion;
   const fechaConsulta = diaDe(new Date(resultado.generadoEn));
-  const c = new Constructor(revision.correcciones ?? {}, fechaConsulta);
+  const c = new Constructor(revision, fechaConsulta);
   const nombre = resultado.entradas.nombre ?? "";
   const abogado = revision.abogado?.trim() ?? "";
   const declarado = resultado.entradas.domicilioDeclarado ?? "";
@@ -94,7 +94,7 @@ export async function generarDocx(
       );
     }
   } else hijos.push(parrafo([t("No se generaron alertas.")]));
-  hijos.push(...notaDeAlertas(revision.correcciones));
+  hijos.push(...notaDeAlertas(revision));
 
   hijos.push(
     seccion("Conclusión"),

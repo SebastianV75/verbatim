@@ -45,7 +45,7 @@ export function ListaAlertas({
   slug,
   documentos,
   nombres,
-  corregido,
+  revisado,
   onAbrir,
 }: {
   alertas: Alerta[];
@@ -53,17 +53,17 @@ export function ListaAlertas({
   documentos: string[];
   /** Ruta de dato -> nombre legible, para los mensajes que citan una ruta. */
   nombres: Map<string, string>;
-  /** Hay correcciones: estas alertas son anteriores a ellas. */
-  corregido: boolean;
+  /** Hay correcciones o confirmaciones: estas alertas son anteriores a ellas. */
+  revisado: boolean;
   onAbrir: (documento: string, pagina: number) => void;
 }) {
   const legible = (m: string) =>
     fechasLegibles(m.replace(/\(([\w.[\]]+)\)/g, (todo, ruta) => (nombres.has(ruta) ? `(${nombres.get(ruta)})` : todo)));
 
-  const aviso = corregido && (
+  const aviso = revisado && (
     <p className="flex items-start gap-2 rounded-lg bg-superficie p-4 text-sm text-texto-2 shadow-suave">
       <IconoInfo className="mt-0.5 size-4 shrink-0" /> Las alertas de esta pantalla se calcularon antes de tus
-      correcciones. El Word las vuelve a calcular con los valores corregidos.
+      cambios. El Word las vuelve a calcular con los valores corregidos o confirmados.
     </p>
   );
 

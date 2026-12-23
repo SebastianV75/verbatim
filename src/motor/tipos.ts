@@ -19,8 +19,8 @@ export type Verificacion = z.infer<typeof Verificacion>;
 
 export const DatoVerificado = Dato.extend({
   verificacion: Verificacion,
-  /** Valor puesto por el revisor. Lo asigna `aplicarRevision`; no viene de la extracción. */
-  revisado: z.enum(["corregido"]).optional(),
+  /** El revisor escribió otro valor o confirmó el extraído. Lo asigna `aplicarRevision`; no viene de la extracción. */
+  revisado: z.enum(["corregido", "confirmado"]).optional(),
 });
 export type DatoVerificado = z.infer<typeof DatoVerificado>;
 
@@ -66,6 +66,8 @@ export const Revision = z.object({
   abogado: z.string().trim().max(120).optional(),
   observaciones: z.string().default(""),
   correcciones: z.record(z.string(), z.string()).default({}),
+  /** Rutas de los datos sin cita verificada cuyo valor extraído confirmó el revisor. */
+  confirmados: z.array(z.string()).default([]),
 });
 export type Revision = z.infer<typeof Revision>;
 
@@ -78,7 +80,7 @@ export type Sello = {
 };
 
 /**
- * Claves de `Revision.correcciones`: ruta del dato en la extracción, p. ej.
+ * Claves de `Revision.correcciones` y elementos de `Revision.confirmados`: ruta del dato en la extracción, p. ej.
  * "datosGenerales.denominacion", "capitalSocial.accionistas[0].nombre",
  * "apoderados[1].facultades.actosDominio", "objetoSocial".
  */

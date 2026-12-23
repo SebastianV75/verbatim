@@ -1,5 +1,5 @@
 import { paginaSinTexto, ubicarCita } from "./citas";
-import type { Alerta, Dato, DatoVerificado, Verificada } from "./tipos";
+import type { Alerta, Dato, DatoVerificado, Revision, Verificada } from "./tipos";
 
 function esDato(v: unknown): v is Dato {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
@@ -57,16 +57,20 @@ export function verificarCitas<E>(
 
 /**
  * La extracción tal como queda después de la revisión: cada valor corregido sustituye al
- * extraído y deja de llevar la fuente del expediente, porque ya no sale de ahí.
+ * extraído y deja de llevar la fuente del expediente, porque ya no sale de ahí. Un valor confirmado
+ * conserva su fuente y su verificación: que lo confirme el revisor no verifica la cita.
  */
-export function aplicarRevision<T>(extraccion: T, correcciones: Record<string, string>): T {
+export function aplicarRevision<T>(
+  extraccion: T,
+  { correcciones, confirmados }: Pick<Revision, "correcciones" | "confirmados">,
+): T {
   const recorrer = (v: unknown, ruta: string): unknown => {
     if (Array.isArray(v)) return v.map((x, i) => recorrer(x, `${ruta}[${i}]`));
     if (esDato(v)) {
       const valor = correcciones[ruta]?.trim();
       return valor
         ? { ...v, valor, documento: null, pagina: null, cita: null, revisado: "corregido" }
-        : { ...v, revisado: undefined };
+        : { ...v, revisado: confirmados.includes(ruta) && confirmable(v as DatoVerificado) ? "confirmado" : undefined };
     }
     if (v && typeof v === "object") {
       return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, recorrer(x, ruta ? `${ruta}.${k}` : k)]));
@@ -76,13 +80,18 @@ export function aplicarRevision<T>(extraccion: T, correcciones: Record<string, s
   return recorrer(extraccion, "") as T;
 }
 
+/** Hay un valor extraído que el código no pudo verificar: el revisor puede confirmarlo a mano. */
+export const confirmable = (d: DatoVerificado) => !!d.valor?.trim() && d.verificacion !== "verificado";
+
 /** El dato tiene un valor del expediente o del revisor. */
 export const hayDato = (d: DatoVerificado) => d.valor !== null && (!!d.revisado || d.verificacion !== "no_encontrado");
 
 /** Texto "documento p. N" de la fuente de un dato, si la tiene, o que lo puso el revisor. */
 export function fuenteDato(d: DatoVerificado): string | undefined {
-  if (d.revisado) return "Corregido por el abogado revisor";
-  return d.documento ? `${d.documento}${d.pagina ? ` p. ${d.pagina}` : ""}` : undefined;
+  if (d.revisado === "corregido") return "Corregido por el abogado revisor";
+  const fuente = d.documento ? `${d.documento}${d.pagina ? ` p. ${d.pagina}` : ""}` : undefined;
+  if (d.revisado !== "confirmado") return fuente;
+  return fuente ? `${fuente} (confirmado por el abogado revisor)` : "Confirmado por el abogado revisor";
 }
 
 /**

@@ -142,7 +142,7 @@ test("las alertas del Word siguen las correcciones de facultades y revocación",
   });
   assert.match(dominio.todo, /Iván Eduardo Salgado Preciado no cuenta con facultades para títulos de crédito\./);
   assert.doesNotMatch(dominio.todo, /actos de dominio/);
-  assert.match(dominio.todo, /Las alertas toman en cuenta las correcciones/);
+  assert.match(dominio.todo, /Las alertas toman en cuenta las correcciones y confirmaciones/);
 
   const revocado = await word(DICTAMEN, "empresa-con-problemas", { correcciones: { "apoderados[0].revocado": "Sí" } });
   const i = revocado.parrafos.findIndex((p) => /Iván Eduardo Salgado Preciado aparece revocado/.test(p));
@@ -184,7 +184,7 @@ test("las alertas de la ficha de domicilio siguen las correcciones", async () =>
     correcciones: { "domicilio.codigoPostal": "31136" },
   });
   assert.doesNotMatch(todo, /no coincide con el declarado \(31136\)/);
-  assert.match(todo, /Las alertas toman en cuenta las correcciones/);
+  assert.match(todo, /Las alertas toman en cuenta las correcciones y confirmaciones/);
   const otro = await word(DOMICILIO, "domicilio-correcto", { correcciones: { titular: "Otra Persona" } });
   assert.match(otro.todo, /El titular según la corrección del revisor \("Otra Persona"\) no coincide con el declarado .*\(Corregido por el abogado revisor\)/);
 });
@@ -193,4 +193,67 @@ test("el nombre del archivo usa el RFC corregido", async () => {
   assert.equal((await word(DICTAMEN, "empresa-con-problemas", {})).nombre, "dictamen-GIS180622KX4.docx");
   const { nombre } = await word(DICTAMEN, "empresa-con-problemas", { correcciones: { "datosGenerales.rfc": " sam-180622-ab1 " } });
   assert.equal(nombre, "dictamen-SAM180622AB1.docx");
+});
+
+/** Cambia la verificación de un dato del dictamen; las demos no traen citas que no coincidan. */
+const marcar = (campo: string, cambios: object) => (r: ResultadoConsulta) =>
+  void Object.assign((r.extraccion as { datosGenerales: Record<string, object> }).datosGenerales[campo], cambios);
+
+test("un valor confirmado cuya cita no coincide llega al Word, y la nota dice quién lo confirmó", async () => {
+  const roto = marcar("duracion", { verificacion: "cita_no_coincide" });
+  const antes = await word(DICTAMEN, "empresa-limpia", {}, roto);
+  assert.match(antes.linea("Duración: ")!, /^Duración: No encontrado en el expediente/);
+  assert.match(antes.todo, /Dato sin respaldo en el documento \(datosGenerales\.duracion\)/);
+  const { linea, todo } = await word(DICTAMEN, "empresa-limpia", { confirmados: ["datosGenerales.duracion"] }, roto);
+  assert.match(
+    linea("Duración: ")!,
+    /^Duración: 99 años \{Confirmado por el abogado revisor\. La cita extraída no se encontró en el texto del documento: acta-constitutiva\.pdf, p\. \d+ — «/,
+  );
+  assert.doesNotMatch(linea("Duración: ")!, /Fuente:/);
+  assert.doesNotMatch(todo, /Dato sin respaldo/);
+  assert.match(todo, /Las alertas toman en cuenta/);
+});
+
+test("un valor confirmado de una página escaneada o sin cita lleva la nota del revisor", async () => {
+  const antes = await word(DICTAMEN, "empresa-con-problemas", {});
+  assert.match(antes.fila("Iván Eduardo", 7)[0], /verificar contra documento escaneado/);
+  assert.match(antes.todo, /Revisar contra el documento escaneado: 5 dato/);
+  const { fila, todo } = await word(DICTAMEN, "empresa-con-problemas", {
+    confirmados: ["apoderados[0].nombre", "apoderados[0].facultades.actosDominio"],
+  });
+  const celdas = fila("Iván Eduardo", 7);
+  assert.match(celdas[0], /^Iván Eduardo Salgado Preciado \{Confirmado por el abogado revisor\. Página escaneada/);
+  assert.equal(celdas[4], "No {Confirmado por el abogado revisor. El valor extraído no trae cita del expediente.}");
+  assert.match(todo, /Revisar contra el documento escaneado: 4 dato/);
+});
+
+test("confirmar no cambia un dato con cita verificada ni inventa uno que falta", async () => {
+  const { linea } = await word(DICTAMEN, "empresa-con-problemas", {
+    confirmados: ["datosGenerales.duracion", "datosGenerales.rfc"],
+  });
+  assert.match(linea("Duración: ")!, /^Duración: 75 años \{Fuente: /);
+  assert.match(linea("RFC: ")!, /\{RFC capturado al iniciar la consulta/);
+});
+
+test("una corrección pesa más que una confirmación del mismo dato", async () => {
+  const { linea } = await word(
+    DICTAMEN,
+    "empresa-limpia",
+    { confirmados: ["datosGenerales.duracion"], correcciones: { "datosGenerales.duracion": "50 años" } },
+    marcar("duracion", { verificacion: "cita_no_coincide" }),
+  );
+  assert.match(linea("Duración: ")!, /^Duración: 50 años \{Corregido por el abogado revisor/);
+});
+
+test("un RFC extraído sin cita explica por qué su campo dice que no se encontró", async () => {
+  const { linea } = await word(
+    DICTAMEN,
+    "empresa-limpia",
+    {},
+    marcar("rfc", { documento: null, pagina: null, cita: null, verificacion: "no_encontrado" }),
+  );
+  assert.equal(
+    linea("RFC: "),
+    "RFC: No encontrado en el expediente {Se extrajo un valor, pero sin una cita del expediente que lo respalde.}",
+  );
 });

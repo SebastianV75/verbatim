@@ -172,12 +172,15 @@ Errores: `{ "error": "..." }` con 400 (formulario inválido, sin expediente, sin
     "estatus": "procedente | procedente_con_observaciones | no_procedente",
     "observaciones": "texto libre",
     "correcciones": { "datosGenerales.denominacion": "valor corregido" },
+    "confirmados": ["datosGenerales.duracion"],
     "abogado": "nombre de quien revisa (opcional)"
   }
 }
 ```
 
 En una demo basta `{ "plantilla", "demo": "<slug>", "revision" }`: el servidor ignora cualquier `resultado` enviado, recalcula el resultado desde el expediente ficticio y marca el Word como «DEMOSTRACIÓN». En un resultado real, el Word termina con el bloque «Elaborado por» (usuario, correo, despacho y fecha, leídos de Clerk).
+
+`confirmados` son rutas de datos sin cita verificada cuyo valor extraído confirmó el revisor (con «Aceptar», o con Enter sin cambiarlo). El valor llega al Word con una nota que dice que lo confirmó el revisor y por qué el código no lo verificó. En un dato con cita verificada no cambia nada.
 
 Valida `resultado` con `plantilla.esquemaResultado` y `revision` con `Revision`. Respuesta 200: el `.docx` (`Content-Disposition: attachment`; el nombre lo define `nombreArchivo` de la plantilla: `dictamen-<rfc>.docx` (con el RFC corregido, si lo hay) o `dictamen-legal.docx` en el dictamen, `ficha-domicilio-<titular>.docx` en la ficha). Antes de generar el Word, `exportar()` (`src/motor/exportar.ts`) vuelve a calcular las alertas con las correcciones; las fuentes externas no se consultan otra vez, y el documento lo dice. Errores: 401 o 403 sin sesión, sin despacho o sin rol de socio (resultado real); 400 por validación; 404 por plantilla o demo desconocidos.
 

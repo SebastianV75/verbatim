@@ -11,7 +11,8 @@ const FORMAS =
   "S\\.? ?A\\.? ?P\\.? ?I\\.? de C\\.? ?V\\.?|S\\.? de R\\.? ?L\\.? de C\\.? ?V\\.?|S\\.? de R\\.? ?L\\.?|S\\.? ?A\\.? de C\\.? ?V\\.?|S\\.? ?A\\.? ?S\\.?|S\\.? ?A\\.?";
 
 /** De dónde sale un valor, para no atribuir al expediente lo que escribió el revisor. */
-const origen = (d: DatoVerificado, delExpediente: string, delRevisor: string) => (d.revisado ? delRevisor : delExpediente);
+const origen = (d: DatoVerificado, delExpediente: string, delRevisor: string) => 
+  d.revisado === "corregido" ? delRevisor : delExpediente;
 
 /** Denominación vigente y el dato que la da: la última reforma que declara un cambio de denominación. */
 function denominacionVigente(e: ExtraccionVerificada): { vigente: string | null; dato: DatoVerificado } {
@@ -135,7 +136,7 @@ export function generarAlertas(
     const nombre = a.nombre.valor ?? "(sin nombre)";
     const f = a.facultades;
     const faltan: string[] = [];
-    const corregida = [f.titulosCredito, f.actosDominio].find((d) => esNo(d) && d.revisado);
+    const corregida = [f.titulosCredito, f.actosDominio].find((d) => esNo(d) && d.revisado === "corregido");
     if (esNo(f.titulosCredito)) faltan.push("títulos de crédito");
     if (esNo(f.actosDominio)) faltan.push("actos de dominio");
     if (faltan.length) {

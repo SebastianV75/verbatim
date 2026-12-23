@@ -14,7 +14,7 @@ export async function exportar(
   sello?: Sello,
 ): Promise<{ nombre: string; archivo: Buffer }> {
   const alertas = plantilla.generarAlertas({
-    extraccion: aplicarRevision(resultado.extraccion, revision.correcciones),
+    extraccion: aplicarRevision(resultado.extraccion, revision),
     fuentes: resultado.fuentes,
     entradas: resultado.entradas,
     generadoEn: resultado.generadoEn,

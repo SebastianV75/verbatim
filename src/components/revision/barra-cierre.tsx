@@ -33,11 +33,14 @@ export function BarraCierre({
   resultado,
   plantilla,
   correcciones,
+  confirmados,
   sinDatos = false,
 }: {
   resultado: { modo?: string; slug?: string };
   plantilla: string;
   correcciones: Record<string, string>;
+  /** Rutas de los valores sin cita verificada que el revisor confirmó. */
+  confirmados: string[];
   sinDatos?: boolean;
 }) {
   const [estatus, setEstatus] = useState<Estatus | null>(null);
@@ -47,7 +50,12 @@ export function BarraCierre({
   const [mensaje, setMensaje] = useState<{ error: boolean; texto: string } | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
-  const n = Object.keys(correcciones).length;
+  const cambios = [
+    [Object.keys(correcciones).length, "corrección", "correcciones"] as const,
+    [confirmados.length, "valor confirmado", "valores confirmados"] as const,
+  ]
+    .filter(([n]) => n > 0)
+    .map(([n, uno, varios]) => `${n} ${n === 1 ? uno : varios}`);
   // A ≥1024 px la barra es de una fila: las observaciones crecen solo al enfocarlas, con CSS.
   const fila = useMedia("(min-width: 64rem)");
 
@@ -79,7 +87,7 @@ export function BarraCierre({
     setDescargando(true);
     setMensaje(null);
     try {
-      const revision = { estatus, observaciones, correcciones, abogado: abogado.trim() || undefined };
+      const revision = { estatus, observaciones, correcciones, confirmados, abogado: abogado.trim() || undefined };
       const res = await fetch(demo ? "/api/dictamen?demo=1" : "/api/dictamen", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -119,22 +127,16 @@ export function BarraCierre({
       ? bloqueo
       : !estatus
       ? "Elige el estatus para habilitar la descarga."
-        : n === 0
+        : cambios.length === 0
           ? "Sin correcciones al documento."
-          : n === 1
-            ? "Incluye 1 corrección."
-            : `Incluye ${n} correcciones.`;
+          : `Incluye ${cambios.join(" y ")}.`;
   const corta = sinDatos
     ? "Sin datos extraídos"
     : bloqueo
       ? (BLOQUEO_CORTO[bloqueo] ?? bloqueo)
       : !estatus
         ? "Elige el estatus"
-        : n === 0
-          ? "Sin correcciones"
-          : n === 1
-            ? "1 corrección"
-            : `${n} correcciones`;
+        : (cambios[0] ?? "Sin correcciones");
   const listo = !!mensaje && !mensaje.error;
 
   return (
