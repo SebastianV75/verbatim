@@ -62,8 +62,8 @@ export function ListaAlertas({
 
   const aviso = corregido && (
     <p className="flex items-start gap-2 rounded-lg bg-superficie p-4 text-sm text-texto-2 shadow-suave">
-      <IconoInfo className="mt-0.5 size-4 shrink-0" /> Estas alertas son anteriores a tus correcciones. El Word las vuelve a
-      calcular con los valores corregidos.
+      <IconoInfo className="mt-0.5 size-4 shrink-0" /> Las alertas de esta pantalla se calcularon antes de tus
+      correcciones. El Word las vuelve a calcular con los valores corregidos.
     </p>
   );
 
