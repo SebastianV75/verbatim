@@ -46,6 +46,7 @@ export function BarraCierre({
   const [descargando, setDescargando] = useState(false);
   const [mensaje, setMensaje] = useState<{ error: boolean; texto: string } | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const boton = useRef<HTMLButtonElement>(null);
   const n = Object.keys(correcciones).length;
   // A ≥1024 px la barra es de una fila: las observaciones crecen solo al enfocarlas, con CSS.
   const fila = useMedia("(min-width: 64rem)");
@@ -185,7 +186,7 @@ export function BarraCierre({
                   onChange={(e) => setObservaciones(e.target.value)}
                   rows={1}
                   placeholder="Ej.: falta la INE"
-                  className={`${CAMPO} h-11 resize-none overflow-y-auto py-[0.6rem] leading-5 font-normal lg:absolute lg:bottom-0 lg:h-9 lg:py-[0.4rem] lg:transition-[height,box-shadow] lg:duration-150 lg:focus:z-10 lg:focus:h-28 lg:focus:shadow-tarjeta`}
+                  className={`${CAMPO} h-11 min-h-11 resize-none overflow-y-auto py-[0.6rem] leading-5 font-normal lg:absolute lg:bottom-0 lg:h-9 lg:min-h-0 lg:py-[0.4rem] lg:transition-[height,box-shadow] lg:duration-150 lg:focus:z-10 lg:focus:h-28 lg:focus:shadow-tarjeta`}
                 />
               </span>
             </label>
@@ -207,6 +208,7 @@ export function BarraCierre({
               {listo ? "Descargado" : corta}
             </span>
             <button
+              ref={boton}
               type="button"
               disabled={!estatus || sinDatos || !!bloqueo || descargando}
               onClick={descargar}
@@ -232,7 +234,10 @@ export function BarraCierre({
                 <button
                   type="button"
                   aria-label="Cerrar el aviso"
-                  onClick={() => setMensaje(null)}
+                  onClick={() => {
+                    setMensaje(null);
+                    boton.current?.focus();
+                  }}
                   className="hidden size-6 shrink-0 place-items-center rounded-sm text-texto-2 hover:bg-relleno hover:text-texto lg:grid"
                 >
                   <IconoX className="size-3.5" />
