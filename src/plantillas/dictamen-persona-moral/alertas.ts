@@ -4,9 +4,10 @@ import { alertasDeRespaldo, fuenteDato, fuenteDatos, hayDato as hay } from "@/mo
 import type { ExtraccionVerificada, FuentesExternas } from "./esquema";
 
 const n = (s: string | null | undefined) => normalizarTexto(s ?? "");
-// El revisor escribe texto libre: "Sin revocación" no es un sí y "Ninguna" es un no.
-const esNo = (d: DatoVerificado) => /^(no|ningun[ao]?|carece)\b|^sin (facultad|poder)/.test(n(d.valor));
-const estaRevocado = (d: DatoVerificado) => /^(si|revocad[ao])\b/.test(n(d.valor));
+// El revisor escribe texto libre: "Sin revocación" no es un sí y "Ninguna" es un no, pero "Ninguna limitación" no lo es.
+const esNo = (d: DatoVerificado) => /^(no|carece)\b|^ningun[ao]?\b(?! (limita|restric))|^sin (facultad|poder)/.test(n(d.valor));
+const estaRevocado = (d: DatoVerificado) =>
+  /^si\b|^(?:(?!\b(?:no|sin|nunca|ningun[ao]?)\b).)*\brevoca(?:d[ao]|cion)\b(?!\W*no\b)/.test(n(d.valor));
 const soloClave = (s: string) => s.toUpperCase().replace(/[^A-ZÑ&0-9]/g, "");
 
 const FORMAS =
