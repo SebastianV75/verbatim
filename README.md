@@ -151,7 +151,7 @@ Qué protege cada capa:
 
 - `src/proxy.ts` rechaza sin sesión los `POST` a `/api/consulta` y `/api/dictamen` que no lleven `?demo=1`. No lee el cuerpo, así que esa marca no concede nada.
 - Las rutas deciden por el campo `demo` del cuerpo. Con `demo`, la consulta usa el expediente ficticio y nunca llama al modelo. Sin `demo`, exigen sesión, despacho y, para exportar, el rol de socio.
-- Al exportar una demo, el servidor descarta el resultado del navegador, lo recalcula desde el expediente ficticio y marca el Word como «DEMOSTRACIÓN». Las correcciones y observaciones del revisor sí se aplican.
+- Al exportar una demo, el servidor descarta el resultado del navegador, lo recalcula desde el expediente ficticio y marca el Word como «DEMOSTRACIÓN». Las correcciones y observaciones del revisor sí se aplican, y `pnpm test` comprueba que ninguna corrección se pierda.
 
 Límites conocidos: el contador de cuota no es atómico (peticiones simultáneas pueden pasarse del límite); un intento real cuenta aunque después falle; el resultado de una consulta vive en el navegador, así que el rol limita quién emite, pero el servidor no firma ni compara ese contenido.
 
