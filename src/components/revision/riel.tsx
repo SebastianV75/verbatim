@@ -20,6 +20,7 @@ export function Riel({
   docActivo,
   onAbrirDoc,
   onAlertas,
+  onSalir,
 }: {
   plantilla: string;
   secciones: ItemNav[];
@@ -31,6 +32,7 @@ export function Riel({
   docActivo: string | null;
   onAbrirDoc: (doc: string) => void;
   onAlertas: () => void;
+  onSalir: (e: { preventDefault: () => void }) => void;
 }) {
   const fila = "flex min-h-8 items-center justify-between gap-3 rounded-md px-2 py-1.5 text-[13.5px] transition-colors duration-150";
   return (
@@ -38,7 +40,7 @@ export function Riel({
       aria-label="Navegación de la revisión"
       className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto bg-riel px-4 py-5 text-riel-texto xl:flex"
     >
-      <Link href="/" aria-label="Verbatim: abrir otro expediente" className="inline-flex w-fit rounded-sm px-2 py-1">
+      <Link href="/" onNavigate={onSalir} aria-label="Verbatim: abrir otro expediente" className="inline-flex w-fit rounded-sm px-2 py-1">
         <Marca grande sobreOscuro />
       </Link>
 
@@ -116,6 +118,7 @@ export function Riel({
       <div className="mt-auto space-y-3">
         <Link
           href="/"
+          onNavigate={onSalir}
           className={`${fila} justify-start gap-2 text-riel-texto hover:bg-riel-hover`}
         >
           <IconoCarpeta className="size-4 text-riel-texto-2" />

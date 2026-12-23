@@ -8,6 +8,7 @@ import { SIN_DESPACHO, SIN_SESION, SOLO_SOCIO } from "@/lib/mensajes";
 import { Estatus } from "@/motor/tipos";
 import { humanizar } from "../etiquetas";
 import { IconoAlerta, IconoCheck, IconoDescarga, IconoGiro, IconoX } from "../iconos";
+import type { Cierre, Trabajo } from "../revision-guardada";
 import { useMedia } from "../usar-media";
 
 const TEXTO: Partial<Record<Estatus, string>> = {
@@ -32,20 +33,23 @@ const BLOQUEO_CORTO: Record<string, string> = {
 export function BarraCierre({
   resultado,
   plantilla,
-  correcciones,
+  trabajo,
   confirmados,
+  onCierre,
+  onDescargado,
   sinDatos = false,
 }: {
   resultado: { modo?: string; slug?: string };
   plantilla: string;
-  correcciones: Record<string, string>;
+  trabajo: Trabajo;
   /** Rutas de los valores sin cita verificada que el revisor confirmó. */
   confirmados: string[];
+  onCierre: (cambio: Partial<Cierre>) => void;
+  /** Recibe el trabajo que lleva el Word, que puede no ser ya el de la pantalla. */
+  onDescargado: (trabajo: Trabajo) => void;
   sinDatos?: boolean;
 }) {
-  const [estatus, setEstatus] = useState<Estatus | null>(null);
-  const [observaciones, setObservaciones] = useState("");
-  const [abogado, setAbogado] = useState("");
+  const { correcciones, estatus, observaciones, abogado } = trabajo;
   const [descargando, setDescargando] = useState(false);
   const [mensaje, setMensaje] = useState<{ error: boolean; texto: string } | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -113,6 +117,7 @@ export function BarraCierre({
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
+      onDescargado(trabajo);
       setMensaje({ error: false, texto: nombre ? `Descargado: ${nombre}` : "Documento descargado" });
     } catch (e) {
       setMensaje({ error: true, texto: e instanceof Error ? e.message : "No se pudo generar el documento. Vuelve a intentarlo." });
@@ -153,7 +158,7 @@ export function BarraCierre({
               aria-labelledby="etq-estatus"
               value={estatus ? [estatus] : []}
               onValueChange={(v) => {
-                setEstatus((v[0] as Estatus | undefined) ?? null);
+                onCierre({ estatus: (v[0] as Estatus | undefined) ?? null });
                 setMensaje(null);
               }}
               className="mt-1 flex flex-col gap-0.5 rounded-md bg-relleno p-0.5 shadow-campo sm:inline-flex sm:flex-row"
@@ -185,7 +190,7 @@ export function BarraCierre({
                 <textarea
                   ref={area}
                   value={observaciones}
-                  onChange={(e) => setObservaciones(e.target.value)}
+                  onChange={(e) => onCierre({ observaciones: e.target.value })}
                   rows={1}
                   placeholder="Ej.: falta la INE"
                   className={`${CAMPO} h-11 min-h-11 resize-none overflow-y-auto py-[0.6rem] leading-5 font-normal lg:absolute lg:bottom-0 lg:h-9 lg:min-h-0 lg:py-[0.4rem] lg:transition-[height,box-shadow] lg:duration-150 lg:focus:z-10 lg:focus:h-28 lg:focus:shadow-tarjeta`}
@@ -196,7 +201,7 @@ export function BarraCierre({
               Abogado responsable
               <input
                 value={abogado}
-                onChange={(e) => setAbogado(e.target.value)}
+                onChange={(e) => onCierre({ abogado: e.target.value })}
                 autoComplete="name"
                 maxLength={120}
                 placeholder="Lic. María Ejemplo"

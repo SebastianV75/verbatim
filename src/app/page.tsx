@@ -9,6 +9,7 @@ import { ZonaArchivos } from "@/components/inicio/zona-archivos";
 import { LIMITE_ENVIO_BYTES, LIMITE_ENVIO_TEXTO } from "@/components/limite";
 import { Marca } from "@/components/marca";
 import { Muestra } from "@/components/inicio/muestra";
+import { CLAVE_REVISION } from "@/components/revision-guardada";
 import { AvisoSesion, Sesion } from "@/components/sesion";
 import type { Demo, Entrada } from "@/motor/tipos";
 
@@ -135,6 +136,7 @@ export default function Inicio() {
         );
       }
       sessionStorage.setItem("resultado", JSON.stringify(json));
+      sessionStorage.removeItem(CLAVE_REVISION);
       router.push("/consulta");
     } catch (e) {
       setProceso(null);

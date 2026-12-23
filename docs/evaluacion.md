@@ -95,7 +95,7 @@ Además, `npx tsx scripts/probar-extraccion.ts` corre la extracción real contra
 - **Word editable con fuentes como notas al pie.** Es el entregable que se firma; la trazabilidad viaja con el documento.
 - **Clerk en dos capas.** `src/proxy.ts` es una primera barrera que no lee el cuerpo; cada ruta vuelve a decidir por el campo `demo` y exige sesión, despacho y rol. En una demo exportada, el servidor recalcula el resultado desde el expediente ficticio y no confía en el que manda el navegador.
 - **Cuota y despachos sin base de datos propia.** La cuota diaria vive en `privateMetadata` de la organización de Clerk; menos piezas que operar.
-- **El resultado vive en el navegador** (`sessionStorage`): el expediente no se guarda en el servidor. Es una decisión de privacidad y de simplicidad, con el costo descrito abajo.
+- **El resultado y la revisión viven en el navegador** (`sessionStorage`): ni el expediente ni lo que corrige el abogado se guardan en el servidor. Es una decisión de privacidad y de simplicidad, con el costo descrito abajo.
 - **Interfaz solo en modo claro**, con Geist, pensada para leerse proyectada y a 390 px.
 
 ## Limitaciones conocidas
@@ -104,9 +104,9 @@ Además, `npx tsx scripts/probar-extraccion.ts` corre la extracción real contra
 - **La demo no mide la extracción con modelo.** En modo demo la extracción es la de referencia (`esperado.json`). Las cifras de extracción real del README (citas verificadas por expediente y costo) vienen de una corrida del equipo con `scripts/probar-extraccion.ts` y clave de pago; no se pudieron reproducir al preparar esta guía.
 - **Clerk en instancia de desarrollo.** El despliegue usa claves de desarrollo de Clerk, no de producción. Sirve para evaluar sesión, despachos y roles, no para uso real.
 - **Subida de PDF en producción limitada a ~4.4 MB por envío**, por el límite de cuerpo de Vercel ([src/components/limite.ts](../src/components/limite.ts)). El motor admite hasta 22 MB (Anthropic) o 36 MB (OpenAI) en total.
-- **Resultado solo en el navegador.** Recargar o cerrar la pestaña lo pierde; el servidor no firma ni compara el contenido que luego exporta el socio.
+- **Resultado solo en el navegador.** Recargar conserva el resultado y la revisión; cerrar la pestaña los pierde, y abrir otro expediente los reemplaza. El servidor no firma ni compara el contenido que luego exporta el socio.
 - **Cuota no atómica.** Peticiones simultáneas pueden pasarse del límite diario; un intento real que falle también cuenta.
-- **Pruebas automáticas parciales.** `pnpm test` cubre la verificación de citas. El resto se apoya en el tipado, `pnpm lint`, `pnpm build` y los expedientes de demostración.
+- **Pruebas automáticas parciales.** `pnpm test` cubre la verificación de citas, el contenido del Word, sus alertas y el guardado de la revisión. La interfaz se apoya en el tipado, `pnpm lint`, `pnpm build` y los expedientes de demostración.
 - **Verificación de texto, no de significado.** Que una cita exista en la página no prueba que sea la correcta para el campo: por eso la revisión humana es parte del flujo.
 - **La verificación se inclina por pedir revisión.** Si el PDF entrega el texto en desorden, con palabras partidas al final de la línea o pegadas entre sí, una cita correcta puede salir como «Cita no coincide». Al revés, un trozo de una fecha o de una clave con guiones (`12/2020` dentro de `10/12/2020`) sí se da por encontrado.
 - **Alertas dependen de la fecha.** Las reglas de antigüedad y las fuentes simuladas usan la fecha de consulta; los JSON de `docs/ejemplos/` son del 2026-11-28.
@@ -117,7 +117,7 @@ Además, `npx tsx scripts/probar-extraccion.ts` corre la extracción real contra
 - Conectar fuentes reales (registro público, listas, INE) detrás de la misma interfaz `consultarFuentes` de cada plantilla.
 - Pasar Clerk a instancia de producción y guardar los resultados en el servidor, con firma, para que el rol de socio se aplique también al contenido.
 - Cuota atómica y subida directa de archivos a almacenamiento para superar el límite de 4.4 MB.
-- Pruebas automáticas para las reglas de alertas.
+- Pruebas automáticas de la interfaz en el navegador.
 - Más plantillas (alta de cliente, KYC, facultades de apoderado) con su expediente de ejemplo.
 - Verificación visual asistida para páginas escaneadas (OCR con la misma comparación de citas).
 
