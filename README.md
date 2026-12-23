@@ -85,7 +85,7 @@ Más detalle en [docs/arquitectura.md](docs/arquitectura.md); salidas reales en 
 
 ## Correrlo en local
 
-Requiere Node.js 20 o superior.
+Requiere Node.js 22 o superior (en Node 20 no se puede leer el texto de los PDF).
 
 ```bash
 git clone https://github.com/SebastianV75/verbatim.git

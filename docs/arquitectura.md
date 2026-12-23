@@ -90,7 +90,7 @@ Una alerta es `{ nivel: "alta" | "media" | "baja", tipo: "faltante" | "inconsist
 
 | Estado | Cuándo |
 |---|---|
-| `verificado` | La cita (normalizada) aparece completa en el texto de esa página de ese documento, sin cortar palabras ni cifras. |
+| `verificado` | La cita (normalizada) aparece completa en el texto de esa página de ese documento, sin cortar palabras ni montos. |
 | `verificacion_visual` | La página tiene menos de 20 caracteres de texto (documento escaneado), o el archivo no se pudo leer: no se puede comprobar con texto; se marca para revisar contra la imagen. |
 | `no_encontrado` | El valor es `null`, o hay valor pero falta documento, página o cita, o la cita está en blanco (nada lo respalda). |
 | `cita_no_coincide` | La cita no aparece en la página, o el documento o la página citados no existen. |

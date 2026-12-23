@@ -32,6 +32,29 @@ test("no verifica una cita inventada, de un solo carácter ni cortada a media pa
   for (const cita of ["99 meses", "a", "$", "…", "uración de la sociedad", "de 9", "$1,000", "000.00", "sección 3"]) {
     assert.equal(verificacion({ cita }), "cita_no_coincide", cita);
   }
+  const enPagina = (texto: string, cita: string) => ubicarCita(texto, cita) !== null;
+  assert.equal(enPagina("Capital: $1'000,000.00 M.N.", "$1"), false);
+  assert.equal(enPagina("Capital: $1,000,000.50 M.N.", "$1,000,000"), false);
+  assert.equal(enPagina("RFC CVN190315AB1", "CVN190315AB"), false);
+  assert.equal(enPagina("Escritura 48,215", "Escritura 48"), false);
+});
+
+test("acepta la cita si lo pegado al final no cambia lo citado", () => {
+  for (const [texto, cita] of [
+    ["Capital: $1,000,000.00 M.N.", "$1,000,000"],
+    ["Notario Tomás Quiroga1, titular", "Tomás Quiroga"],
+    ["Superficie de 120 m2.", "120 m"],
+    ["ARTÍCULO 5o. Objeto", "ARTÍCULO 5"],
+  ]) {
+    assert.ok(ubicarCita(texto, cita), cita);
+  }
+});
+
+test("una página enorme no bloquea el servidor", () => {
+  const texto = "La sociedad 1234 ".repeat(20_000);
+  const inicio = performance.now();
+  for (let i = 0; i < 35; i++) assert.equal(ubicarCita(texto, "a socieda"), null);
+  assert.ok(performance.now() - inicio < 5_000);
 });
 
 test("sigue buscando si la primera aparición está a media palabra", () => {
@@ -69,6 +92,9 @@ test("el tramo ubicado son los caracteres originales que se resaltan", () => {
   const nfd = "La sesio\u0301n\nordinaria";
   const t = ubicarCita(nfd, "sesión ordinaria")!;
   assert.equal(nfd.slice(t.ini, t.fin), "sesio\u0301n\nordinaria");
+  // Caracteres de dos unidades UTF-16: el tramo no los parte.
+  const doble = ubicarCita("x \u{1D400}\u{1D401} y", "\u{1D400}\u{1D401}")!;
+  assert.deepEqual(doble, { ini: 2, fin: 6 });
 });
 
 function hojas(v: unknown, out: DatoVerificado[] = []): DatoVerificado[] {

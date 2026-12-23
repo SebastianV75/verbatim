@@ -53,7 +53,7 @@ La lógica está en [src/motor/verificacion.ts](../src/motor/verificacion.ts), f
 - `valor` nulo, o valor sin documento, página o cita → `no_encontrado`.
 - La página citada tiene menos de 20 caracteres de texto (documento escaneado) → `verificacion_visual`; no se puede comprobar con texto y se marca para cotejar contra la imagen.
 - El documento citado no está en el expediente, o la página no existe → `cita_no_coincide`.
-- Si no, la cita normalizada (minúsculas, sin acentos, comillas y guiones unificados, espacios colapsados) debe aparecer completa en el texto normalizado de esa página de ese documento, sin cortar palabras ni cifras (`$1,000` no respalda `$1,000,000`) → `verificado`; si no → `cita_no_coincide`.
+- Si no, la cita normalizada (minúsculas, sin acentos, comillas y guiones unificados, espacios colapsados) debe aparecer completa en el texto normalizado de esa página de ese documento, sin cortar palabras ni montos (`$1,000` no respalda `$1,000,000`) → `verificado`; si no → `cita_no_coincide`.
 
 La comparación vive en [src/motor/citas.ts](../src/motor/citas.ts) y el visor usa la misma función: lo que se da por verificado es lo que se resalta en la página.
 
@@ -108,6 +108,7 @@ Además, `npx tsx scripts/probar-extraccion.ts` corre la extracción real contra
 - **Cuota no atómica.** Peticiones simultáneas pueden pasarse del límite diario; un intento real que falle también cuenta.
 - **Pruebas automáticas parciales.** `pnpm test` cubre la verificación de citas. El resto se apoya en el tipado, `pnpm lint`, `pnpm build` y los expedientes de demostración.
 - **Verificación de texto, no de significado.** Que una cita exista en la página no prueba que sea la correcta para el campo: por eso la revisión humana es parte del flujo.
+- **La verificación se inclina por pedir revisión.** Si el PDF entrega el texto en desorden, con palabras partidas al final de la línea o pegadas entre sí, una cita correcta puede salir como «Cita no coincide». Al revés, un trozo de una fecha o de una clave con guiones (`12/2020` dentro de `10/12/2020`) sí se da por encontrado.
 - **Alertas dependen de la fecha.** Las reglas de antigüedad y las fuentes simuladas usan la fecha de consulta; los JSON de `docs/ejemplos/` son del 2026-11-28.
 - **Datos ficticios.** Todo el material de los expedientes de ejemplo es inventado y está rotulado así.
 
