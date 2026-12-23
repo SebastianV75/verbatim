@@ -1,18 +1,5 @@
+import { paginaSinTexto, ubicarCita } from "./citas";
 import type { Alerta, Dato, DatoVerificado, Verificada } from "./tipos";
-
-/** Minúsculas, sin acentos, comillas/guiones unificados y espacios colapsados. */
-export function normalizarTexto(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[‘’‚‛`´«»“”„‟"']/g, "'")
-    .replace(/[‐‑‒–—―−]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-const MIN_CARACTERES_PAGINA = 20;
 
 function esDato(v: unknown): v is Dato {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
@@ -20,36 +7,31 @@ function esDato(v: unknown): v is Dato {
   return "valor" in o && "cita" in o && "pagina" in o && "documento" in o;
 }
 
-function buscarTextos(
-  textos: Record<string, string[]>,
-  documento: string,
-): string[] | undefined {
-  if (textos[documento]) return textos[documento];
-  const base = documento.split("/").pop()!.toLowerCase();
-  const clave = Object.keys(textos).find(
-    (k) => k.split("/").pop()!.toLowerCase() === base,
-  );
-  return clave ? textos[clave] : undefined;
+const nombreBase = (ruta: string) => ruta.split("/").pop()!.normalize("NFC").toLowerCase();
+
+/** Nombre, tal como está en el expediente, del documento citado; `undefined` si no está o es ambiguo. */
+function resolverDocumento(textos: Record<string, string[]>, documento: string): string | undefined {
+  if (Object.hasOwn(textos, documento)) return documento;
+  const base = nombreBase(documento);
+  const candidatos = Object.keys(textos).filter((k) => nombreBase(k) === base);
+  return candidatos.length === 1 ? candidatos[0] : undefined;
 }
 
-function verificarDato(d: Dato, textos: Record<string, string[]>) {
-  if (d.valor === null || d.valor === undefined) {
-    return { ...d, verificacion: "no_encontrado" as const };
-  }
+function verificarDato(d: Dato, textos: Record<string, string[]>): DatoVerificado {
+  if (d.valor === null || d.valor === undefined) return { ...d, verificacion: "no_encontrado" };
   // Valor sin documento ni cita (p. ej. facultad "no" por ausencia): nada que respalde.
-  if (!d.documento || !d.cita || !d.pagina) {
-    return { ...d, verificacion: "no_encontrado" as const };
-  }
-  const paginas = buscarTextos(textos, d.documento);
-  const texto = paginas?.[d.pagina - 1] ?? "";
-  if (texto.replace(/\s/g, "").length < MIN_CARACTERES_PAGINA) {
-    return { ...d, verificacion: "verificacion_visual" as const };
-  }
-  const ok = normalizarTexto(texto).includes(normalizarTexto(d.cita));
-  return {
-    ...d,
-    verificacion: ok ? ("verificado" as const) : ("cita_no_coincide" as const),
-  };
+  if (!d.documento || !d.cita?.trim() || !d.pagina) return { ...d, verificacion: "no_encontrado" };
+
+  const documento = resolverDocumento(textos, d.documento);
+  // La fuente citada no existe: no hay nada que cotejar a la vista.
+  if (documento === undefined) return { ...d, verificacion: "cita_no_coincide" };
+  const paginas = textos[documento];
+  // Sin páginas: el archivo está en el expediente, pero no se pudo leer como texto.
+  if (paginas.length === 0) return { ...d, documento, verificacion: "verificacion_visual" };
+  const texto: string | undefined = paginas[d.pagina - 1];
+  if (texto === undefined) return { ...d, documento, verificacion: "cita_no_coincide" };
+  if (paginaSinTexto(texto)) return { ...d, documento, verificacion: "verificacion_visual" };
+  return { ...d, documento, verificacion: ubicarCita(texto, d.cita) ? "verificado" : "cita_no_coincide" };
 }
 
 /**

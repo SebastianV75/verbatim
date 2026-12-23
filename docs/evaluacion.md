@@ -27,7 +27,7 @@ No requiere cuenta. Los cinco expedientes de demostración se abren desde la por
 | Tema | Ruta | Qué hay |
 |---|---|---|
 | Contrato de plantilla y tipos | [src/motor/tipos.ts](../src/motor/tipos.ts) | `Dato`, `Verificacion`, `Alerta`, `Revision`, `Sello`, interfaz `Plantilla`. |
-| **Verificación de citas** | [src/motor/verificacion.ts](../src/motor/verificacion.ts) | `verificarCitas()`, `verificarDato()`, `normalizarTexto()`, `alertasDeRespaldo()`. |
+| **Verificación de citas** | [src/motor/verificacion.ts](../src/motor/verificacion.ts) | `verificarCitas()`, `verificarDato()`, `alertasDeRespaldo()`. La comparación está en [citas.ts](../src/motor/citas.ts): `ubicarCita()`, `normalizarTexto()`. |
 | Texto por página del PDF | [src/motor/documentos.ts](../src/motor/documentos.ts) | `obtenerTextosPorPagina()` con `unpdf`. |
 | Orquestación | [src/motor/proceso.ts](../src/motor/proceso.ts) | `procesar()`: extracción (modelo o `esperado.json`) → verificación → fuentes → alertas. |
 | Extracción con modelo | [src/motor/extraccion.ts](../src/motor/extraccion.ts), [src/motor/proveedores/](../src/motor/proveedores/) | Prompt, selección de proveedor (Anthropic u OpenAI), límites de tamaño, validación con Zod. |
@@ -52,17 +52,20 @@ La lógica está en [src/motor/verificacion.ts](../src/motor/verificacion.ts), f
 
 - `valor` nulo, o valor sin documento, página o cita → `no_encontrado`.
 - La página citada tiene menos de 20 caracteres de texto (documento escaneado) → `verificacion_visual`; no se puede comprobar con texto y se marca para cotejar contra la imagen.
-- Si no, la cita normalizada (minúsculas, sin acentos, comillas y guiones unificados, espacios colapsados) debe ser subcadena del texto normalizado de esa página de ese documento → `verificado`; si no → `cita_no_coincide`.
+- El documento citado no está en el expediente, o la página no existe → `cita_no_coincide`.
+- Si no, la cita normalizada (minúsculas, sin acentos, comillas y guiones unificados, espacios colapsados) debe aparecer completa en el texto normalizado de esa página de ese documento, sin cortar palabras ni cifras (`$1,000` no respalda `$1,000,000`) → `verificado`; si no → `cita_no_coincide`.
+
+La comparación vive en [src/motor/citas.ts](../src/motor/citas.ts) y el visor usa la misma función: lo que se da por verificado es lo que se resalta en la página.
 
 El texto de cada página sale del propio PDF con `unpdf` ([documentos.ts](../src/motor/documentos.ts)), no del modelo. El modelo solo propone la cita; el código decide.
 
 ### Cómo comprobar la verificación de citas
 
-No hay pruebas automáticas en el repositorio (`package.json` solo define `dev`, `build`, `start` y `lint`). Tres comprobaciones, de menor a mayor esfuerzo:
+`pnpm test` corre las [pruebas automáticas](../src/motor/verificacion.test.ts): citas inventadas, cortadas o en blanco, documentos y páginas que no existen, y cada cita de los cinco expedientes contra sus PDF. No necesita claves ni red. A mano, tres comprobaciones más:
 
 1. **En la demo.** En `empresa-con-problemas`, el panel muestra la cita resaltada dentro del PDF real, y el poder especial (solo imagen) aparece como «Cotejar en escaneo», no como verificado.
 2. **En las salidas guardadas.** Cada dato de [docs/ejemplos/](ejemplos/) trae `verificacion`. Por ejemplo, `empresa-con-problemas.json` tiene 25 `verificado`, 5 `verificacion_visual` y 4 `no_encontrado`.
-3. **Ejecutando la función.** Con el repositorio instalado (`pnpm install --frozen-lockfile`), desde la raíz; verifica una cita real del acta y una inventada, sin claves ni red (salvo la descarga de `tsx` por `npx`). Se comprobó que devuelve `verificado` para la cita copiada del PDF y `cita_no_coincide` para la inventada:
+3. **Ejecutando la función.** Con el repositorio instalado (`pnpm install --frozen-lockfile`), desde la raíz; verifica una cita real del acta y una inventada, sin claves ni red. Se comprobó que devuelve `verificado` para la cita copiada del PDF y `cita_no_coincide` para la inventada:
 
 ```bash
 npx tsx -e '
@@ -73,8 +76,7 @@ import { verificarCitas } from "./src/motor/verificacion";
   const n = "acta-constitutiva.pdf";
   const textos = { [n]: await obtenerTextosPorPagina(n, await readFile("expedientes-demo/empresa-limpia/" + n)) };
   const dato = (cita: string) => ({ valor: "x", documento: n, pagina: 1, cita });
-  const real = textos[n][0].slice(60, 100);
-  console.log(verificarCitas({ real: dato(real), inventada: dato("texto que no existe") }, textos));
+  console.log(verificarCitas({ real: dato("ESCRITURA NÚMERO 48,215"), inventada: dato("texto que no existe") }, textos));
 })();
 '
 ```
@@ -83,7 +85,7 @@ Además, `npx tsx scripts/probar-extraccion.ts` corre la extracción real contra
 
 ## Decisiones técnicas y razones
 
-- **Verificar por código, no por el modelo.** Un modelo puede citar con seguridad algo que no está. Comprobar una subcadena en el texto del PDF es determinista, barato y auditable. Es la razón de ser del producto («Verbatim»: palabra por palabra).
+- **Verificar por código, no por el modelo.** Un modelo puede citar con seguridad algo que no está. Comprobar que la cita está en el texto del PDF es determinista, barato y auditable. Es la razón de ser del producto («Verbatim»: palabra por palabra).
 - **Cita de una sola línea, comparación estricta tras normalizar.** El prompt ([extraccion.ts](../src/motor/extraccion.ts)) pide un fragmento literal de una línea; la normalización absorbe diferencias de acentos, comillas, guiones y espacios sin aceptar parafraseo.
 - **Escaneados: honestidad en lugar de falsa verificación.** Si no hay texto, el dato queda `verificacion_visual` en vez de darse por bueno; la interfaz lo muestra aparte y se genera una alerta baja.
 - **Motor genérico y plantillas.** El motor no conoce ningún formato; cada plantilla aporta esquema Zod, instrucciones, fuentes, alertas y Word. La segunda plantilla (domicilio) se agregó sin modificar `src/motor/` y la interfaz se genera desde `/api/plantillas` y la estructura del resultado.
@@ -104,7 +106,7 @@ Además, `npx tsx scripts/probar-extraccion.ts` corre la extracción real contra
 - **Subida de PDF en producción limitada a ~4.4 MB por envío**, por el límite de cuerpo de Vercel ([src/components/limite.ts](../src/components/limite.ts)). El motor admite hasta 22 MB (Anthropic) o 36 MB (OpenAI) en total.
 - **Resultado solo en el navegador.** Recargar o cerrar la pestaña lo pierde; el servidor no firma ni compara el contenido que luego exporta el socio.
 - **Cuota no atómica.** Peticiones simultáneas pueden pasarse del límite diario; un intento real que falle también cuenta.
-- **Sin pruebas automáticas.** La calidad se apoya en el tipado, `pnpm lint`, `pnpm build` y los expedientes de demostración.
+- **Pruebas automáticas parciales.** `pnpm test` cubre la verificación de citas. El resto se apoya en el tipado, `pnpm lint`, `pnpm build` y los expedientes de demostración.
 - **Verificación de texto, no de significado.** Que una cita exista en la página no prueba que sea la correcta para el campo: por eso la revisión humana es parte del flujo.
 - **Alertas dependen de la fecha.** Las reglas de antigüedad y las fuentes simuladas usan la fecha de consulta; los JSON de `docs/ejemplos/` son del 2026-11-28.
 - **Datos ficticios.** Todo el material de los expedientes de ejemplo es inventado y está rotulado así.
@@ -114,7 +116,7 @@ Además, `npx tsx scripts/probar-extraccion.ts` corre la extracción real contra
 - Conectar fuentes reales (registro público, listas, INE) detrás de la misma interfaz `consultarFuentes` de cada plantilla.
 - Pasar Clerk a instancia de producción y guardar los resultados en el servidor, con firma, para que el rol de socio se aplique también al contenido.
 - Cuota atómica y subida directa de archivos a almacenamiento para superar el límite de 4.4 MB.
-- Pruebas automáticas para la verificación de citas y las reglas de alertas.
+- Pruebas automáticas para las reglas de alertas.
 - Más plantillas (alta de cliente, KYC, facultades de apoderado) con su expediente de ejemplo.
 - Verificación visual asistida para páginas escaneadas (OCR con la misma comparación de citas).
 
