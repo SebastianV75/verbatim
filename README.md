@@ -117,7 +117,6 @@ Otros comandos (todos existen en `package.json`, salvo el último, que se ejecut
 ```bash
 pnpm build                                     # compilación de producción
 pnpm lint
-pnpm test
 npx tsx scripts/probar-extraccion.ts [slug...]    # extracción real contra los demos del dictamen (requiere clave de modelo)
 ```
 
