@@ -47,6 +47,9 @@ export default function Inicio() {
   const [error, setError] = useState<{ origen: "formulario" | "demo"; texto: string } | null>(null);
   const [intentado, setIntentado] = useState(false);
   const refError = useRef<HTMLParagraphElement | null>(null);
+  const refMesa = useRef<HTMLDivElement>(null);
+  const refDemos = useRef<HTMLHeadingElement>(null);
+  const esperaDemos = useRef(false);
 
   useEffect(() => {
     let vigente = true;
@@ -65,6 +68,21 @@ export default function Inicio() {
     refError.current?.scrollIntoView({ block: "center", behavior: "smooth" });
     refError.current?.focus({ preventScroll: true });
   }, [error]);
+
+  // Sin enlace a #demos: agregaría una entrada al historial y el botón Atrás dejaría de volver aquí.
+  function irADemos() {
+    const demos = refDemos.current;
+    esperaDemos.current = !demos;
+    (demos ?? refMesa.current)?.scrollIntoView({ block: "start" });
+    demos?.focus({ preventScroll: true });
+  }
+  // Si se pidieron mientras cargaban los formatos, se va a ellas en cuanto aparecen.
+  useEffect(() => {
+    if (plantillas && esperaDemos.current) irADemos();
+  }, [plantillas]);
+
+  // Next conserva esta página al navegar: sin esto, Atrás mostraría la pantalla de progreso.
+  useEffect(() => () => setProceso(null), []);
 
   const plantilla = plantillas?.find((p) => p.id === idElegido) ?? plantillas?.[0];
 
@@ -161,13 +179,14 @@ export default function Inicio() {
                   página y la cita textual. El sistema comprueba que la cita exista en el PDF.
                 </p>
                 <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <a
-                    href="#demos"
+                  <button
+                    type="button"
+                    onClick={irADemos}
                     className="presionable inline-flex h-11 items-center justify-center gap-2 rounded-md bg-acento px-5 font-medium text-sobre-acento shadow-boton hover:bg-acento-fuerte"
                   >
                     Probar con un ejemplo
                     <IconoFlecha className="size-4 rotate-90" />
-                  </a>
+                  </button>
                   <p className="text-sm text-texto-3">Datos ficticios, sin cuenta.</p>
                 </div>
               </div>
@@ -175,10 +194,10 @@ export default function Inicio() {
             </section>
 
             {/* Mesa de trabajo: un tono por debajo del encabezado; las tarjetas se levantan sobre ella. */}
-            <div className="flex-1 bg-lienzo">
+            <div ref={refMesa} className="flex-1 bg-lienzo">
               <div className="mx-auto w-full max-w-[1200px] px-4 pb-24 pt-10 sm:px-8 lg:pt-14">
                 {errorCarga ? (
-                  <div id="demos" role="alert" className="max-w-md scroll-mt-6">
+                  <div role="alert" className="max-w-md">
                     <p className={AVISO}>
                       <IconoAlerta className="mt-0.5 size-4 shrink-0" />
                       No se pudieron cargar los formatos porque el servidor no respondió. Revisa tu conexión y vuelve a
@@ -196,7 +215,7 @@ export default function Inicio() {
                     </button>
                   </div>
                 ) : !plantilla ? (
-                  <div id="demos" className="scroll-mt-6 space-y-4" aria-busy="true" aria-label="Cargando formatos">
+                  <div className="space-y-4" aria-busy="true" aria-label="Cargando formatos">
                     <div className="h-24 animate-pulse rounded-lg bg-relleno" />
                     <div className="h-72 animate-pulse rounded-lg bg-relleno" />
                   </div>
@@ -324,8 +343,8 @@ export default function Inicio() {
                     </form>
 
                     {plantilla.demos.length > 0 && (
-                      <section id="demos" aria-labelledby="titulo-demos" className="min-w-0 scroll-mt-6 lg:sticky lg:top-6">
-                        <h2 id="titulo-demos" className={TITULO}>
+                      <section aria-labelledby="titulo-demos" className="min-w-0 lg:sticky lg:top-6">
+                        <h2 id="titulo-demos" ref={refDemos} tabIndex={-1} className={`scroll-mt-6 outline-none ${TITULO}`}>
                           Expedientes de demostración
                         </h2>
                         <p className="mt-2 text-sm text-texto-2">
