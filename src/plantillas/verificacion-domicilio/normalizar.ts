@@ -1,4 +1,4 @@
-import { normalizarTexto } from "@/motor/verificacion";
+import { normalizarTexto } from "@/motor/citas";
 
 /** Texto comparable: sin acentos, mayúsculas ni puntuación. */
 export const limpiar = (s: string | null | undefined) =>
