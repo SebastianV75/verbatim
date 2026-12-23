@@ -203,9 +203,9 @@ test("las alertas entienden lo que el revisor escribe con sus palabras", async (
       })
     ).todo;
   for (const no of ["Ninguna", "Sin facultades", "no cuenta"]) assert.match(await facultades(no, "No"), /ni actos de dominio\./, no);
-  for (const si of ["Sí", "Sin limitaciones"]) assert.doesNotMatch(await facultades(si, "No"), /actos de dominio/, si);
-  for (const no of ["Sin revocación", "No revocado"]) assert.doesNotMatch(await facultades("Sí", no), /aparece revocado/, no);
-  for (const si of ["Sí", "Revocado"]) assert.match(await facultades("Sí", si), /aparece revocado/, si);
+  for (const si of ["Sí", "Sin limitaciones", "Ninguna limitación"]) assert.doesNotMatch(await facultades(si, "No"), /actos de dominio/, si);
+  for (const no of ["Sin revocación", "No revocado", "No ha sido revocado", "Revocación: no"]) assert.doesNotMatch(await facultades("Sí", no), /aparece revocado/, no);
+  for (const si of ["Sí", "Revocado", "Fue revocado en 2023", "Poder revocado", "Revocación parcial"]) assert.match(await facultades("Sí", si), /aparece revocado/, si);
 
   const rfc = await word(DICTAMEN, "empresa-limpia", { correcciones: { "datosGenerales.rfc": "cvn-190315-ab1" } });
   assert.doesNotMatch(rfc.todo, /RFC capturado/);
