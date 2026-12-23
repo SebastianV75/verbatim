@@ -43,10 +43,25 @@ test("acepta la cita si lo pegado al final no cambia lo citado", () => {
   for (const [texto, cita] of [
     ["Capital: $1,000,000.00 M.N.", "$1,000,000"],
     ["Notario Tomás Quiroga1, titular", "Tomás Quiroga"],
-    ["Superficie de 120 m2.", "120 m"],
     ["ARTÍCULO 5o. Objeto", "ARTÍCULO 5"],
+    ["conforme al art. 5o de la ley", "art. 5"],
+    ["Cláusula 12ª. Objeto", "Cláusula 12"],
   ]) {
     assert.ok(ubicarCita(texto, cita), cita);
+  }
+});
+
+test("rechaza domicilios, series y claves cortados", () => {
+  for (const [texto, cita] of [
+    ["Calle Roble No. 12A, Centro", "Calle Roble No. 12"],
+    ["Interior 4O, Centro", "Interior 4"],
+    ["cuenta 00123A", "cuenta 00123"],
+    ["acciones Serie A1", "acciones Serie A"],
+    ["Torre B2, piso 3", "Torre B"],
+    ["RFC CVN-190315-AB1", "CVN-190315-AB"],
+    ["Superficie de 120 m2.", "120 m"],
+  ]) {
+    assert.equal(ubicarCita(texto, cita), null, cita);
   }
 });
 

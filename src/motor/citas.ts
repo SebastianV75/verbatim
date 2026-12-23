@@ -52,15 +52,17 @@ function parteUnaPalabra(texto: string, corte: number): boolean {
 
 /**
  * Lo que sigue a la cita no cambia lo citado: centavos en cero ("$1,000" en "$1,000.00"), la
- * llamada de una nota al pie pegada a la palabra ("Quiroga1") o un ordinal ("artículo 5o").
+ * llamada de una nota al pie pegada a la palabra ("Quiroga1") o un ordinal ("artículo 5o"). Un
+ * domicilio o una clave cortados sí cambian: "12" no es "12A", ni "Serie A" es "Serie A1".
  */
 function colaInofensiva(texto: string, corte: number): boolean {
   const antes = texto.slice(Math.max(0, corte - VENTANA), corte);
   const despues = texto.slice(corte, corte + VENTANA);
   return (
     (/\d$/.test(antes) && /^\.00?(?![\p{L}\p{N}]|[.,']\d)/u.test(despues)) ||
-    (/(^|[^\p{L}\p{N}])\p{L}+$/u.test(antes) && /^\d{1,2}(?![\p{L}\p{N}]|[.,']\d)/u.test(despues)) ||
-    (/(^|[^\p{L}\p{N}])\d+$/u.test(antes) && /^[oaºª](?![\p{L}\p{N}])/u.test(despues))
+    (/(^|[^\p{L}\p{N}])\p{L}{4,}$/u.test(antes) && /^\d{1,2}(?![\p{L}\p{N}]|[.,']\d)/u.test(despues)) ||
+    (/(^|[^\p{L}\p{N}])\d+$/u.test(antes) && /^[ºª](?![\p{L}\p{N}])/u.test(despues)) ||
+    (/(^|[^\p{L}\p{N}])art(\.|iculo) ?\d+$/u.test(antes) && /^o(?![\p{L}\p{N}])/u.test(despues))
   );
 }
 
