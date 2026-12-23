@@ -160,6 +160,16 @@ export default function Inicio() {
                   Verbatim llena el formato con los documentos del expediente y anota junto a cada dato el documento, la
                   página y la cita textual. El sistema comprueba que la cita exista en el PDF.
                 </p>
+                <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <a
+                    href="#demos"
+                    className="presionable inline-flex h-11 items-center justify-center gap-2 rounded-md bg-acento px-5 font-medium text-sobre-acento shadow-boton hover:bg-acento-fuerte"
+                  >
+                    Probar con un ejemplo
+                    <IconoFlecha className="size-4 rotate-90" />
+                  </a>
+                  <p className="text-sm text-texto-3">Datos ficticios, sin cuenta.</p>
+                </div>
               </div>
               <Muestra />
             </section>
@@ -168,7 +178,7 @@ export default function Inicio() {
             <div className="flex-1 bg-lienzo">
               <div className="mx-auto w-full max-w-[1200px] px-4 pb-24 pt-10 sm:px-8 lg:pt-14">
                 {errorCarga ? (
-                  <div role="alert" className="max-w-md">
+                  <div id="demos" role="alert" className="max-w-md scroll-mt-6">
                     <p className={AVISO}>
                       <IconoAlerta className="mt-0.5 size-4 shrink-0" />
                       No se pudieron cargar los formatos porque el servidor no respondió. Revisa tu conexión y vuelve a
@@ -186,7 +196,7 @@ export default function Inicio() {
                     </button>
                   </div>
                 ) : !plantilla ? (
-                  <div className="space-y-4" aria-busy="true" aria-label="Cargando formatos">
+                  <div id="demos" className="scroll-mt-6 space-y-4" aria-busy="true" aria-label="Cargando formatos">
                     <div className="h-24 animate-pulse rounded-lg bg-relleno" />
                     <div className="h-72 animate-pulse rounded-lg bg-relleno" />
                   </div>
@@ -314,7 +324,7 @@ export default function Inicio() {
                     </form>
 
                     {plantilla.demos.length > 0 && (
-                      <section aria-labelledby="titulo-demos" className="min-w-0 lg:sticky lg:top-6">
+                      <section id="demos" aria-labelledby="titulo-demos" className="min-w-0 scroll-mt-6 lg:sticky lg:top-6">
                         <h2 id="titulo-demos" className={TITULO}>
                           Expedientes de demostración
                         </h2>
