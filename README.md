@@ -121,7 +121,7 @@ pnpm test                                      # verificación de citas, tambié
 npx tsx scripts/probar-extraccion.ts [slug...]    # extracción real contra los demos del dictamen (requiere clave de modelo)
 ```
 
-`pnpm test` no necesita claves ni red. Para comprobar la verificación de citas a mano, ver [docs/evaluacion.md](docs/evaluacion.md#cómo-comprobar-la-verificación-de-citas).
+`pnpm test` no necesita claves ni red. En cada PR y en `main`, GitHub Actions ([ci.yml](.github/workflows/ci.yml)) corre lint, pruebas, tipos y build, sin claves. Para comprobar la verificación de citas a mano, ver [docs/evaluacion.md](docs/evaluacion.md#cómo-comprobar-la-verificación-de-citas).
 
 ### Medición con extracción real
 
