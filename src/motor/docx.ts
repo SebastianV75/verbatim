@@ -17,7 +17,8 @@ import {
   WidthType,
   type ParagraphChild,
 } from "docx";
-import type { DatoVerificado, Sello } from "./tipos";
+import type { DatoVerificado, Revision, Sello } from "./tipos";
+import { aplicarRevision, confirmable, esDato, sinRespaldo } from "./verificacion";
 
 export type { ParagraphChild };
 export { AlignmentType, Paragraph, Table };
@@ -29,16 +30,21 @@ type Footnotes = Record<number, { children: Paragraph[] }>;
 
 /**
  * Construye los runs de cada dato con su nota al pie (fuente, página, cita y
- * fecha de consulta), aplica las correcciones del revisor por ruta y marca los
+ * fecha de consulta), aplica las correcciones y confirmaciones del revisor por ruta y marca los
  * datos no encontrados o por verificar visualmente.
  */
 export class Constructor {
   footnotes: Footnotes = {};
   private n = 0;
+  private correcciones: Record<string, string>;
+  private confirmados: Set<string>;
   constructor(
-    private correcciones: Record<string, string>,
+    revision: Pick<Revision, "correcciones" | "confirmados">,
     private fechaConsulta: string,
-  ) {}
+  ) {
+    this.correcciones = revision.correcciones;
+    this.confirmados = new Set(revision.confirmados);
+  }
 
   /** Valor vigente de un dato que se repite fuera de su campo (p. ej. en el título), sin nota. */
   vigente(ruta: string, valor: string): string {
@@ -55,7 +61,7 @@ export class Constructor {
   }
 
   /** Dato extraído como runs de texto con nota al pie de la fuente. */
-  dato(ruta: string, d: DatoVerificado, opciones: { valorSinCita?: boolean } = {}): ParagraphChild[] {
+  dato(ruta: string, d: DatoVerificado): ParagraphChild[] {
     const corr = this.correcciones[ruta];
     if (corr !== undefined && corr.trim() !== "") {
       const orig =
@@ -66,8 +72,12 @@ export class Constructor {
             : `Valor del expediente: ${d.valor}`;
       return [...lineas(corr.trim()), this.nota(`Corregido por el abogado revisor. ${orig}.`)];
     }
-    if (d.valor === null) return [new TextRun({ text: NO_ENCONTRADO, italics: true, color: "9A3412", font: FUENTE })];
-    if (d.verificacion === "cita_no_coincide") {
+    if (!d.valor?.trim()) return [new TextRun({ text: NO_ENCONTRADO, italics: true, color: "9A3412", font: FUENTE })];
+    if (this.confirmados.has(ruta) && confirmable(d)) {
+      return [new TextRun({ text: d.valor, font: FUENTE }), this.nota(this.notaConfirmado(d))];
+    }
+    const falta = sinRespaldo(ruta, d);
+    if (falta === "no_coincide") {
       return [
         new TextRun({ text: NO_ENCONTRADO, italics: true, color: "9A3412", font: FUENTE }),
         this.nota(
@@ -75,10 +85,13 @@ export class Constructor {
         ),
       ];
     }
-    if (d.verificacion === "no_encontrado" || !d.documento || !d.cita) {
-      if (opciones.valorSinCita) return [new TextRun({ text: d.valor, font: FUENTE })];
-      return [new TextRun({ text: NO_ENCONTRADO, italics: true, color: "9A3412", font: FUENTE })];
+    if (falta === "sin_cita") {
+      return [
+        new TextRun({ text: NO_ENCONTRADO, italics: true, color: "9A3412", font: FUENTE }),
+        this.nota("Se extrajo un valor, pero sin una cita del expediente que lo respalde."),
+      ];
     }
+    if (d.verificacion === "no_encontrado" || !d.documento || !d.cita) return [new TextRun({ text: d.valor, font: FUENTE })];
     const runs: ParagraphChild[] = [new TextRun({ text: d.valor, font: FUENTE })];
     if (d.verificacion === "verificacion_visual") {
       runs.push(new TextRun({ text: " (verificar contra documento escaneado)", italics: true, color: "B45309", size: 18, font: FUENTE }));
@@ -89,6 +102,16 @@ export class Constructor {
       ),
     );
     return runs;
+  }
+
+  /** Nota de un valor confirmado: dice quién lo confirmó y por qué el código no lo verificó. */
+  private notaConfirmado(d: DatoVerificado): string {
+    const confirmo = "Confirmado por el abogado revisor.";
+    if (d.verificacion === "no_encontrado" || !d.documento || !d.cita) return `${confirmo} El valor extraído no trae cita del expediente.`;
+    const fuente = `${d.documento}, p. ${d.pagina ?? "s/n"} — «${d.cita}» — fecha de consulta ${this.fechaConsulta}`;
+    return d.verificacion === "verificacion_visual"
+      ? `${confirmo} Página escaneada, sin texto para comprobar la cita: ${fuente}`
+      : `${confirmo} La cita extraída no se encontró en el texto del documento: ${fuente}`;
   }
 }
 
@@ -101,21 +124,30 @@ export const t = (
 export const lineas = (texto: string) =>
   texto.split(/\r\n?|\n/).map((text, i) => new TextRun({ text, font: FUENTE, break: i ? 1 : 0 }));
 
-/** Debajo de las alertas de un documento con correcciones: qué parte de ellas es anterior a la revisión. */
-export const notaDeAlertas = (correcciones: Record<string, string>, hayConsultas: boolean): Paragraph[] =>
-  Object.values(correcciones).some((c) => c.trim())
+/** Debajo de las alertas de un documento con cambios del revisor: qué parte de ellas es anterior a la revisión. */
+export function notaDeAlertas(extraccion: unknown, revision: Revision, hayConsultas: boolean): Paragraph[] {
+  // Solo se nombra lo que de verdad cambió algún dato.
+  const hechos = new Set<DatoVerificado["revisado"]>();
+  const recorrer = (v: unknown) => {
+    if (esDato(v)) hechos.add((v as DatoVerificado).revisado);
+    else if (v && typeof v === "object") Object.values(v).forEach(recorrer);
+  };
+  recorrer(aplicarRevision(extraccion, revision));
+  const que = [hechos.has("corregido") && "correcciones", hechos.has("confirmado") && "confirmaciones"].filter(Boolean);
+  return que.length
     ? [
         new Paragraph({
           spacing: { before: 80, after: 80 },
           children: [
             t(
-              `Las alertas toman en cuenta las correcciones del abogado revisor.${hayConsultas ? " Las consultas externas se hicieron antes de la revisión, con los datos originales." : ""}`,
+              `Las alertas toman en cuenta las ${que.join(" y ")} del abogado revisor.${hayConsultas ? " Las consultas externas se hicieron antes de la revisión, con los datos originales." : ""}`,
               { italics: true, size: 18 },
             ),
           ],
         }),
       ]
     : [];
+}
 
 export const h1 = (text: string) =>
   new Paragraph({

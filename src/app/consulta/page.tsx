@@ -3,6 +3,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { alternarAceptado, corregir, estaConfirmado, SIN_CAMBIOS } from "@/components/cambios";
 import { etiquetasDe, humanizar } from "@/components/etiquetas";
 import { construirSecciones, contar } from "@/components/extraccion";
 import { fmtFecha } from "@/components/formato";
@@ -20,7 +21,7 @@ import { PanelLateral, type PestanaPanel } from "@/components/revision/panel-lat
 import { Riel } from "@/components/revision/riel";
 import { Sesion } from "@/components/sesion";
 import { TablaSeccion } from "@/components/revision/tabla-seccion";
-import type { Entrada, ResultadoConsulta } from "@/motor/tipos";
+import type { DatoVerificado, Entrada, ResultadoConsulta } from "@/motor/tipos";
 
 type Info = { id: string; nombre: string; entradas: Entrada[] };
 
@@ -28,8 +29,8 @@ export default function Consulta() {
   const [resultado, setResultado] = useState<ResultadoConsulta | null>(null);
   const [listo, setListo] = useState(false);
   const [info, setInfo] = useState<Info | null>(null);
-  const [correcciones, setCorrecciones] = useState<Record<string, string>>({});
-  const [aceptados, setAceptados] = useState<Set<string>>(new Set());
+  const [cambios, setCambios] = useState(SIN_CAMBIOS);
+  const { correcciones, aceptados } = cambios;
   // undefined = automática (primer dato verificado); null = ninguna.
   const [seleccion, setSeleccion] = useState<Seleccion | null | undefined>(undefined);
   const [editandoId, setEditandoId] = useState<string | null>(null);
@@ -62,6 +63,10 @@ export default function Consulta() {
   );
   const conteo = useMemo(() => contar(secciones), [secciones]);
   const datos = useMemo(() => aplanar(secciones), [secciones]);
+  const confirmados = useMemo(
+    () => datos.filter((d) => estaConfirmado(cambios, d.fila.id, d.fila.dato)).map((d) => d.fila.id),
+    [datos, cambios],
+  );
   const porId = useMemo(() => new Map(datos.map((d) => [d.fila.id, d])), [datos]);
   const nombres = useMemo(() => {
     const m = new Map<string, string>();
@@ -150,23 +155,9 @@ export default function Consulta() {
         : null;
   const datoSel = sel?.fila ? (porId.get(sel.fila) ?? null) : null;
 
-  function corregir(ruta: string, valor: string, original: string | null) {
-    setCorrecciones((prev) => {
-      const sig = { ...prev };
-      const v = valor.trim();
-      if (!v || v === (original ?? "")) delete sig[ruta];
-      else sig[ruta] = v;
-      return sig;
-    });
-  }
-
-  function aceptar(ruta: string) {
-    setAceptados((prev) => {
-      const s = new Set(prev);
-      if (!s.delete(ruta)) s.add(ruta);
-      return s;
-    });
-  }
+  const guardarValor = (ruta: string, dato: DatoVerificado, valor: string, enter: boolean) =>
+    setCambios((c) => corregir(c, ruta, dato, valor, enter));
+  const aceptar = (ruta: string) => setCambios((c) => alternarAceptado(c, ruta));
 
   function abrir(s: Seleccion) {
     setSeleccion(s);
@@ -198,7 +189,14 @@ export default function Consulta() {
   );
   const bloqueAlertas = (
     <div className="space-y-8">
-      <ListaAlertas alertas={alertas} slug={slug} documentos={documentos} nombres={nombres} corregido={Object.keys(correcciones).length > 0} onAbrir={abrirDocumento} />
+      <ListaAlertas
+        alertas={alertas}
+        slug={slug}
+        documentos={documentos}
+        nombres={nombres}
+        revisado={confirmados.length > 0 || Object.keys(correcciones).length > 0}
+        onAbrir={abrirDocumento}
+      />
       <PanelFuentes fuentes={resultado.fuentes} t={textos} nivel={lg ? 3 : 2} />
     </div>
   );
@@ -267,7 +265,7 @@ export default function Consulta() {
                   aceptados={aceptados}
                   seleccionFila={sel?.fila ?? null}
                   editandoId={editandoId}
-                  onCorregir={corregir}
+                  onCorregir={guardarValor}
                   onAceptar={aceptar}
                   onEditar={setEditandoId}
                   onAbrir={abrirFila}
@@ -284,7 +282,13 @@ export default function Consulta() {
             )}
           </div>
         </main>
-        <BarraCierre resultado={resultado} plantilla={resultado.plantilla} correcciones={correcciones} sinDatos={datos.length === 0} />
+        <BarraCierre
+          resultado={resultado}
+          plantilla={resultado.plantilla}
+          correcciones={correcciones}
+          confirmados={confirmados}
+          sinDatos={datos.length === 0}
+        />
       </div>
 
       {lg && (

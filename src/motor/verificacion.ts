@@ -1,7 +1,7 @@
 import { paginaSinTexto, ubicarCita } from "./citas";
-import type { Alerta, Dato, DatoVerificado, Verificada } from "./tipos";
+import type { Alerta, Dato, DatoVerificado, Revision, Verificada } from "./tipos";
 
-function esDato(v: unknown): v is Dato {
+export function esDato(v: unknown): v is Dato {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
   const o = v as Record<string, unknown>;
   return "valor" in o && "cita" in o && "pagina" in o && "documento" in o;
@@ -57,16 +57,20 @@ export function verificarCitas<E>(
 
 /**
  * La extracción tal como queda después de la revisión: cada valor corregido sustituye al
- * extraído y deja de llevar la fuente del expediente, porque ya no sale de ahí.
+ * extraído y deja de llevar la fuente del expediente, porque ya no sale de ahí. Un valor confirmado
+ * conserva su fuente y su verificación: que lo confirme el revisor no verifica la cita.
  */
-export function aplicarRevision<T>(extraccion: T, correcciones: Record<string, string>): T {
+export function aplicarRevision<T>(
+  extraccion: T,
+  { correcciones, confirmados }: Pick<Revision, "correcciones" | "confirmados">,
+): T {
   const recorrer = (v: unknown, ruta: string): unknown => {
     if (Array.isArray(v)) return v.map((x, i) => recorrer(x, `${ruta}[${i}]`));
     if (esDato(v)) {
       const valor = correcciones[ruta]?.trim();
       return valor
         ? { ...v, valor, documento: null, pagina: null, cita: null, revisado: "corregido" }
-        : { ...v, revisado: undefined };
+        : { ...v, revisado: confirmados.includes(ruta) && confirmable(v as DatoVerificado) ? "confirmado" : undefined };
     }
     if (v && typeof v === "object") {
       return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, recorrer(x, ruta ? `${ruta}.${k}` : k)]));
@@ -76,24 +80,43 @@ export function aplicarRevision<T>(extraccion: T, correcciones: Record<string, s
   return recorrer(extraccion, "") as T;
 }
 
+/** Hay un valor extraído que el código no pudo verificar: el revisor puede confirmarlo a mano. */
+export const confirmable = (d: DatoVerificado) => !!d.valor?.trim() && d.verificacion !== "verificado";
+
+// Un "No" suele salir de que el poder no menciona la facultad: ahí no hay cita que dar.
+const ADMITE_SIN_CITA = /\.(facultades\.\w+|revocado)$/;
+
+/** Por qué un valor extraído no llega al Word mientras el revisor no lo confirme o lo corrija; null si llega. */
+export function sinRespaldo(ruta: string, d: DatoVerificado): "no_coincide" | "sin_cita" | null {
+  if (!d.valor?.trim()) return null;
+  if (d.verificacion === "cita_no_coincide") return "no_coincide";
+  const falta = d.verificacion === "no_encontrado" || !d.documento || !d.cita;
+  return falta && !ADMITE_SIN_CITA.test(ruta) ? "sin_cita" : null;
+}
+
 /** El dato tiene un valor del expediente o del revisor. */
 export const hayDato = (d: DatoVerificado) => d.valor !== null && (!!d.revisado || d.verificacion !== "no_encontrado");
 
+const pagina = (d: DatoVerificado) => (d.documento ? `${d.documento}${d.pagina ? ` p. ${d.pagina}` : ""}` : undefined);
+
 /** Texto "documento p. N" de la fuente de un dato, si la tiene, o que lo puso el revisor. */
 export function fuenteDato(d: DatoVerificado): string | undefined {
-  if (d.revisado) return "Corregido por el abogado revisor";
-  return d.documento ? `${d.documento}${d.pagina ? ` p. ${d.pagina}` : ""}` : undefined;
+  if (d.revisado === "corregido") return "Corregido por el abogado revisor";
+  const fuente = pagina(d);
+  if (d.revisado !== "confirmado") return fuente;
+  return fuente ? `${fuente} (confirmado por el abogado revisor)` : "Confirmado por el abogado revisor";
 }
 
 /**
  * Fuente de una alerta que se apoya en varios datos: el documento del primero de `base` que siga
  * saliendo del expediente y, si el revisor corrigió alguno de los `mostrados`, también se dice.
+ * No menciona las confirmaciones: pueden ser de solo una parte de lo que dice la alerta.
  */
 export function fuenteDatos(base: DatoVerificado[], mostrados: DatoVerificado[]): string | undefined {
-  const delExpediente = base.find((d) => !d.revisado && d.documento);
-  const corregido = mostrados.find((d) => d.revisado);
+  const delExpediente = base.find((d) => d.revisado !== "corregido" && d.documento);
+  const corregido = mostrados.find((d) => d.revisado === "corregido");
   if (!delExpediente) return corregido && fuenteDato(corregido);
-  return `${fuenteDato(delExpediente)}${corregido ? "; con valores corregidos por el abogado revisor" : ""}`;
+  return `${pagina(delExpediente)}${corregido ? "; con valores corregidos por el abogado revisor" : ""}`;
 }
 
 /**

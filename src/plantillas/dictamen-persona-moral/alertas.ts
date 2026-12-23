@@ -14,7 +14,8 @@ const FORMAS =
   "S\\.? ?A\\.? ?P\\.? ?I\\.? de C\\.? ?V\\.?|S\\.? de R\\.? ?L\\.? de C\\.? ?V\\.?|S\\.? de R\\.? ?L\\.?|S\\.? ?A\\.? de C\\.? ?V\\.?|S\\.? ?A\\.? ?S\\.?|S\\.? ?A\\.?";
 
 /** De dónde sale un valor, para no atribuir al expediente lo que escribió el revisor. */
-const origen = (d: DatoVerificado, delExpediente: string, delRevisor: string) => (d.revisado ? delRevisor : delExpediente);
+const origen = (d: DatoVerificado, delExpediente: string, delRevisor: string) => 
+  d.revisado === "corregido" ? delRevisor : delExpediente;
 
 /** Denominación vigente y el dato que la da: la última reforma que declara un cambio de denominación. */
 function denominacionVigente(e: ExtraccionVerificada): { vigente: string | null; dato: DatoVerificado } {
@@ -85,7 +86,7 @@ export function generarAlertas(
         nivel: "alta",
         tipo: "inconsistencia",
         mensaje: `La razón social capturada ("${razonSocialCapturada}") no coincide con la ${origen(datoVigente, "extraída del expediente", "corregida por el revisor")} ("${vigente ?? g.denominacion.valor}").`,
-        fuente: fuenteDato(datoVigente.revisado ? datoVigente : g.denominacion),
+        fuente: fuenteDato(datoVigente),
       });
     }
   }
@@ -128,7 +129,7 @@ export function generarAlertas(
         nivel: "media",
         tipo: "facultades",
         mensaje: `La reforma ${r.escritura.valor ?? ""} modifica denominación o administración: los poderes otorgados antes de esa fecha (${r.fecha.valor ?? "s/f"}) pueden requerir revisión.`,
-        fuente: fuenteDatos(r.descripcion.revisado ? [] : [r.descripcion], [r.descripcion, r.escritura, r.fecha]),
+        fuente: fuenteDatos(r.descripcion.revisado === "corregido" ? [] : [r.descripcion], [r.descripcion, r.escritura, r.fecha]),
       });
     }
   }
@@ -147,7 +148,7 @@ export function generarAlertas(
         tipo: "facultades",
         mensaje: `El apoderado ${nombre} no cuenta con facultades para ${faltan.join(" ni ")}.`,
         fuente: fuenteDatos(
-          negadas.every((d) => d.revisado) ? [] : [a.nombre, ...negadas, a.escritura],
+          negadas.every((d) => d.revisado === "corregido") ? [] : [a.nombre, ...negadas, a.escritura],
           [...negadas, a.nombre],
         ),
       });
@@ -157,7 +158,7 @@ export function generarAlertas(
         nivel: "alta",
         tipo: "facultades",
         mensaje: `El poder del apoderado ${nombre} aparece revocado.`,
-        fuente: fuenteDatos(a.revocado.revisado ? [] : [a.revocado, a.nombre, a.escritura], [a.revocado, a.nombre]),
+        fuente: fuenteDatos(a.revocado.revisado === "corregido" ? [] : [a.revocado, a.nombre, a.escritura], [a.revocado, a.nombre]),
       });
     }
   }

@@ -33,7 +33,7 @@ export async function generarDocx(
   const e = resultado.extraccion;
   // La fecha del dictamen es la de su consulta; las fuentes externas llevan la suya (sección 7).
   const fecha = diaDe(new Date(resultado.generadoEn));
-  const c = new Constructor(revision.correcciones ?? {}, fecha);
+  const c = new Constructor(revision, fecha);
   const razonSocial = c.vigente("datosGenerales.denominacion", resultado.entradas.razonSocial ?? "");
   const rfc = c.vigente("datosGenerales.rfc", resultado.entradas.rfc ?? "");
   const g = e.datosGenerales;
@@ -117,7 +117,7 @@ export async function generarDocx(
   if (e.apoderados.length) {
     // Un "no" por ausencia no trae cita: se escribe tal cual, no como dato faltante.
     const sino = (ruta: string, d: DatoVerificado) =>
-      c.dato(ruta, { ...d, valor: d.valor && cap(d.valor) }, { valorSinCita: true });
+      c.dato(ruta, { ...d, valor: d.valor && cap(d.valor) });
     hijos.push(
       tabla(
         ["Apoderado", "Escritura / fecha", "Pleitos y cobranzas", "Administración", "Dominio", "Títulos de crédito", "Revocado"],
@@ -216,7 +216,7 @@ export async function generarDocx(
       ),
     );
   } else hijos.push(parrafo([t("No se generaron alertas.")]));
-  hijos.push(...notaDeAlertas(revision.correcciones, resultado.fuentes !== null));
+  hijos.push(...notaDeAlertas(e, revision, resultado.fuentes !== null));
 
   // 9
   hijos.push(h1("9. Conclusión"));

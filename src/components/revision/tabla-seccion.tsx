@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { DatoVerificado } from "@/motor/tipos";
+import { confirmable, sinRespaldo } from "@/motor/verificacion";
 import { urlDocumento } from "../archivos";
 import { banderaDe } from "../banderas";
 import type { Seccion } from "../extraccion";
@@ -23,7 +25,7 @@ type Props = {
   aceptados: Set<string>;
   seleccionFila: string | null;
   editandoId: string | null;
-  onCorregir: (ruta: string, valor: string, original: string | null) => void;
+  onCorregir: (ruta: string, dato: DatoVerificado, valor: string, enter: boolean) => void;
   onAceptar: (ruta: string) => void;
   onEditar: (ruta: string | null) => void;
   onAbrir: (fila: FilaDato) => void;
@@ -166,7 +168,10 @@ function Dato({
   const dato = fila.dato;
   const editado = correccion !== undefined;
   const estado = estadoDe(dato);
-  const noCoincide = estado === "no_coincide";
+  const confirmado = aceptado && !editado && confirmable(dato);
+  // Sin corregir ni confirmar, este valor no llega al documento: se muestra tachado.
+  const falta = sinRespaldo(fila.id, dato);
+  const descartado = falta !== null && !editado && !confirmado;
   const v = ESTADOS[estado];
   const mostrado = editado ? correccion : (dato.valor ?? "");
   const nombre = fila.contexto ? `${fila.etiqueta}, ${fila.contexto}` : fila.etiqueta;
@@ -194,10 +199,11 @@ function Dato({
           <Editor
             nombre={nombre}
             inicial={mostrado}
+            confirma={confirmable(dato) ? dato.valor : null}
             onTerminar={(valor, foco) => {
               volver.current = foco;
               onEditar(null);
-              if (valor !== null) onCorregir(fila.id, valor, dato.valor);
+              if (valor !== null) onCorregir(fila.id, dato, valor, foco);
             }}
           />
         ) : (
@@ -210,20 +216,25 @@ function Dato({
               }
             }}
             onClick={() => onEditar(fila.id)}
-            aria-label={`Corregir ${nombre}: ${mostrado ? fechasLegibles(mostrado) : "Sin dato en el expediente"}${noCoincide && !editado ? " (cita no coincide)" : ""}`}
+            aria-label={`Corregir ${nombre}: ${mostrado ? fechasLegibles(mostrado) : "Sin dato en el expediente"}${estado === "no_coincide" && !editado ? " (cita no coincide)" : ""}${descartado ? " (no llega al documento)" : ""}${confirmado ? " (confirmado)" : ""}`}
             className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-start gap-2 rounded-md px-2 py-1 text-left transition-colors duration-150 hover:bg-relleno @2xl:min-h-8"
           >
             <span className="min-w-0 flex-1 break-words">
               {mostrado ? (
                 <span
                   className={`text-[15px] tabular-nums ${
-                    noCoincide && !editado ? "text-texto-3 line-through decoration-error" : "font-semibold tracking-[-0.01em] text-texto"
+                    descartado ? "text-texto-3 line-through decoration-error" : "font-semibold tracking-[-0.01em] text-texto"
                   }`}
                 >
                   {fechasLegibles(mostrado)}
                 </span>
               ) : (
                 <span className="text-[15px] text-texto-3">Sin dato en el expediente</span>
+              )}
+              {confirmado && (
+                <span className="ml-2 inline-block whitespace-nowrap rounded-sm bg-relleno px-1.5 align-[0.1em] text-xs font-medium text-texto">
+                  Confirmado
+                </span>
               )}
               {editado && (
                 <>
@@ -242,7 +253,7 @@ function Dato({
 
         {dato.cita ? (
           <Cita texto={dato.cita} estado={estado} nombre={nombre} />
-        ) : estado === "no_encontrado" ? (
+        ) : estado === "no_encontrado" && !dato.valor ? (
           <p className="mt-1 text-[13.5px] text-texto-3">Ningún documento menciona este dato. Captúralo o déjalo vacío.</p>
         ) : null}
 
@@ -267,7 +278,10 @@ function Dato({
           <v.Icono className="mt-0.5 size-4 shrink-0" />
           {v.texto}
         </span>
-        {noCoincide && !editado && <span className="mt-1 block text-xs text-error">No aparece en la página citada.</span>}
+        {estado === "no_coincide" && !editado && <span className="mt-1 block text-xs text-error">No aparece en la página citada.</span>}
+        {falta === "sin_cita" && descartado && (
+          <span className="mt-1 block text-xs text-texto-2">Confírmalo o corrígelo para que llegue al documento.</span>
+        )}
       </div>
 
       <div role="cell" className="flex flex-col gap-1.5">
@@ -300,15 +314,18 @@ function Dato({
   );
 }
 
-/** Editor en línea: Enter guarda, Esc descarta, salir del campo guarda. */
+/** Editor en línea: Enter guarda (o confirma, si no se cambió un valor sin verificar), Esc descarta, salir del campo guarda. */
 function Editor({
   nombre,
   inicial,
+  confirma,
   onTerminar,
 }: {
   nombre: string;
   inicial: string;
-  /** `valor` es null si se descartó; `foco` indica que hay que devolver el foco al valor. */
+  /** Valor extraído sin verificar: Enter con ese mismo valor lo confirma. */
+  confirma: string | null;
+  /** `valor` es null si se descartó; `foco` indica que se cerró con el teclado: hay que devolver el foco al valor. */
   onTerminar: (valor: string | null, foco: boolean) => void;
 }) {
   const [borrador, setBorrador] = useState(inicial);
@@ -345,7 +362,11 @@ function Editor({
         rows={Math.min(8, Math.max(2, Math.ceil(borrador.length / 40)))}
         className="w-full rounded-md border border-texto bg-superficie px-2.5 py-1.5 text-[15px] shadow-campo focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-enlace"
       />
-      <p className="mt-1 text-xs text-texto-3">Enter guarda la corrección · Esc la descarta</p>
+      <p className="mt-1 text-xs text-texto-3">
+        {confirma !== null && borrador.trim() === confirma.trim()
+          ? "Enter confirma el valor extraído · Esc lo deja como está"
+          : "Enter guarda la corrección · Esc la descarta"}
+      </p>
     </>
   );
 }

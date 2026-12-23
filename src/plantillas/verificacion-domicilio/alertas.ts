@@ -7,7 +7,7 @@ import { fechaISO, limpiar, limpiarDireccion } from "./normalizar";
 export const MESES_VIGENCIA = 3;
 
 /** De dónde sale el valor de un dato, para no atribuir al comprobante lo que escribió el revisor. */
-const origen = (d: DatoVerificado) => (d.revisado ? "según la corrección del revisor" : "del comprobante");
+const origen = (d: DatoVerificado) => (d.revisado === "corregido" ? "según la corrección del revisor" : "del comprobante");
 
 /** Fecha límite: la de consulta menos los meses de vigencia (AAAA-MM-DD). */
 function fechaLimite(fechaConsulta: string): string {
